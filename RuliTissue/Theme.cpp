@@ -7,7 +7,7 @@ namespace
 
 	const Palette kPalettes[] =
 	{
-		{ L"Stash", {
+		{ L"Slate", {   // 예전 이름 "Stash" (Find 에서 같은 테마로)
 			RGB(0x20, 0x2B, 0x33),   // TC_BACK
 			RGB(0xE8, 0xEE, 0xF2),   // TC_TEXT
 			RGB(0x1B, 0x25, 0x2C),   // TC_EDIT
@@ -123,7 +123,7 @@ COLORREF Theme::Color(int index, int role)
 	return kPalettes[index].c[role];
 }
 
-// 처음 값 = Stash (상수 초기화라 다른 전역 변수보다 먼저 정해짐)
+// 처음 값 = Slate (상수 초기화라 다른 전역 변수보다 먼저 정해짐)
 COLORREF g_themeColors[TC_COUNT] = {
 	RGB(0x20, 0x2B, 0x33),   // TC_BACK
 	RGB(0xE8, 0xEE, 0xF2),   // TC_TEXT
@@ -173,6 +173,8 @@ namespace Theme
 		for (int i = 0; i < kPaletteCount; ++i)
 			if (name.CompareNoCase(kPalettes[i].name) == 0)
 				return i;
+		if (name.CompareNoCase(L"Stash") == 0)
+			return 0;   // 예전 이름 (레지스트리에 저장된 값) = Slate
 		return -1;
 	}
 
@@ -189,7 +191,7 @@ namespace Theme
 
 	void LoadFromSettings()
 	{
-		const CString name = AfxGetApp() ? AfxGetApp()->GetProfileString(L"Settings", L"Theme", L"Stash") : CString(L"Stash");
+		const CString name = AfxGetApp() ? AfxGetApp()->GetProfileString(L"Settings", L"Theme", L"Slate") : CString(L"Slate");
 		Apply(Find(name));
 	}
 

@@ -6167,7 +6167,7 @@ void CRuliTissueDlg::OnBnClickedSettings()
 	dlg.m_detailLeft = m_detailLeft;
 	dlg.m_detailStrip = m_detailStripMode;
 	dlg.m_shotCols = m_shotCols;
-	const int savedTheme = Theme::Find(AfxGetApp()->GetProfileString(L"Settings", L"Theme", L"Stash"));   // 저장된 테마 (다시 시작 전이면 지금 화면과 다를 수 있음)
+	const int savedTheme = Theme::Find(AfxGetApp()->GetProfileString(L"Settings", L"Theme", L"Slate"));   // 저장된 테마 (다시 시작 전이면 지금 화면과 다를 수 있음)
 	dlg.m_themeIndex = (savedTheme >= 0) ? savedTheme : Theme::Current();
 	const INT_PTR result = dlg.DoModal();
 	if (result == IDOK && m_homeOn)

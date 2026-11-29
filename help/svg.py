@@ -1,4 +1,4 @@
-# SVG 도식 도우미 (RuliTissue 설명서용) - 프로그램 Stash 테마 색
+# SVG 도식 도우미 (RuliTissue 설명서용) - 프로그램 Slate 테마 색
 BACK = '#202B33'; EDIT = '#1B252C'; COMBO = '#394B59'; CARD = '#30404D'
 TEXT = '#F5F8FA'; SUB = '#A7B6C2'; SUB2 = '#738694'; ACC = '#137CBD'
 SAVE = '#0F9960'; DANGER = '#DB3737'; EDGE = '#10161A'; HOT = '#48AFF0'

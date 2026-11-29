@@ -3,7 +3,7 @@
 // 테마 (색상표) - 설정 창 [테마] 에서 고름 (레지스트리 Settings\Theme, 다시 시작하면 적용)
 //  - 화면 곳곳의 색은 역할(TC_...)로 나눠 g_themeColors 에서 읽음: TCOL(TC_BACK)
 //  - 프로그램 시작 때(대화상자를 만들기 전) Theme::LoadFromSettings 로 한 번 정함 → 실행 중에는 바뀌지 않음
-//  - "Stash" = 원래 색 (기본값)
+//  - "Slate" = 원래 색 (기본값, 예전 이름 "Stash" 도 같은 테마로 읽음)
 
 enum ThemeColor
 {
@@ -48,11 +48,11 @@ extern COLORREF g_themeColors[TC_COUNT];
 namespace Theme
 {
 	int            Count();                    // 테마 수
-	const wchar_t* Name(int index);            // 테마 이름 ("Stash" ...)
+	const wchar_t* Name(int index);            // 테마 이름 ("Slate" ...)
 	int            Find(const CString& name);  // 이름 → 번호 (없으면 -1)
 	int            Current();                  // 지금 적용된 테마 번호
 	void           Apply(int index);           // g_themeColors 를 그 테마 색으로 (시작할 때만)
-	void           LoadFromSettings();         // 레지스트리 Settings\Theme → Apply (없으면 Stash)
+	void           LoadFromSettings();         // 레지스트리 Settings\Theme → Apply (없으면 Slate)
 	void           SaveToSettings(int index);  // 레지스트리에 저장 (다시 시작하면 적용)
 	COLORREF       Color(int index, int role); // 그 테마의 색 (적용하지 않고 읽기만 - 설정 창 미리보기)
 }

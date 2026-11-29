@@ -86,7 +86,7 @@ BOOL CRuliTissueApp::InitInstance()
 	//  예전 실행 파일 이름 RuliManager 로 고정 → 이름을 바꿔도 기존 설정 그대로
 	free(const_cast<LPTSTR>(m_pszProfileName));
 	m_pszProfileName = _tcsdup(_T("RuliManager"));
-	Theme::LoadFromSettings();   // 테마 색상 (창을 만들기 전에 한 번 정함, 기본 "Stash")
+	Theme::LoadFromSettings();   // 테마 색상 (창을 만들기 전에 한 번 정함, 기본 "Slate")
 
 	CRuliTissueDlg dlg;
 	m_pMainWnd = &dlg;
