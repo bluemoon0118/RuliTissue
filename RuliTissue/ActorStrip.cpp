@@ -1,6 +1,7 @@
 ﻿#include "pch.h"
 #include "TextDraw.h"   // TextFB::DrawFmt (일본 신자체 한자 대체 · 크기 보정)
 #include "ActorStrip.h"
+#include <cmath>
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -523,9 +524,182 @@ void CCardPopup::ShowCentered(const CRect& anchor, CSize size)
 	PlaceAndShow(x, y, cw, ch);
 }
 
+namespace
+{
+	double PopupNowMs()
+	{
+		static LARGE_INTEGER freq = {};
+		if (!freq.QuadPart)
+			::QueryPerformanceFrequency(&freq);
+		LARGE_INTEGER now = {};
+		::QueryPerformanceCounter(&now);
+		return static_cast<double>(now.QuadPart) * 1000.0 / static_cast<double>(freq.QuadPart ? freq.QuadPart : 1);
+	}
+}
+
+void CCardPopup::UpdateShadow(const CRect& pr, BYTE alpha)
+{
+	if (!m_softShadow || pr.IsRectEmpty() || !GetSafeHwnd())
+		return;
+	HDC screen = ::GetDC(nullptr);
+	const int dpi = (std::max)(96, ::GetDeviceCaps(screen, LOGPIXELSY));
+	const int R = ::MulDiv(18, dpi, 96);      // 그림자 번짐 폭
+	const int offY = ::MulDiv(4, dpi, 96);    // 아래로 내림
+	const int corner = ::MulDiv(6, dpi, 96);  // 모서리 둥글기
+	const int W = pr.Width() + R * 2, H = pr.Height() + R * 2;
+	if (!m_shadow.GetSafeHwnd())
+	{
+		const CString cls = AfxRegisterWndClass(0, ::LoadCursor(nullptr, IDC_ARROW), nullptr, nullptr);
+		CWnd* owner = GetOwner();
+		m_shadow.CreateEx(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST, cls, L"", WS_POPUP,
+			CRect(0, 0, 1, 1), owner, 0);
+	}
+	if (!m_shadow.GetSafeHwnd())
+	{
+		::ReleaseDC(nullptr, screen);
+		return;
+	}
+	if (!m_shadowBmp || m_shadowSize != CSize(W, H))
+	{
+		if (m_shadowBmp)
+			::DeleteObject(m_shadowBmp);
+		BITMAPINFO bi = {};
+		bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+		bi.bmiHeader.biWidth = W;
+		bi.bmiHeader.biHeight = -H;
+		bi.bmiHeader.biPlanes = 1;
+		bi.bmiHeader.biBitCount = 32;
+		bi.bmiHeader.biCompression = BI_RGB;
+		void* bits = nullptr;
+		m_shadowBmp = ::CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+		m_shadowSize = CSize(W, H);
+		if (!m_shadowBmp || !bits)
+		{
+			if (m_shadowBmp)
+				::DeleteObject(m_shadowBmp);
+			m_shadowBmp = nullptr;
+			::ReleaseDC(nullptr, screen);
+			return;
+		}
+		// 팝업 자리(둥근 사각형)에서 바깥으로 멀어질수록 흐려짐 - 검정이라 색은 0, 알파만
+		DWORD* px = static_cast<DWORD*>(bits);
+		const double maxA = 170.0;
+		const int l = R, t = R, r = R + pr.Width(), b = R + pr.Height();
+		for (int y = 0; y < H; ++y)
+		{
+			for (int x = 0; x < W; ++x)
+			{
+				// 둥근 사각형까지 거리
+				const int cx = (std::max)(l + corner, (std::min)(x, r - corner));
+				const int cy = (std::max)(t + corner, (std::min)(y, b - corner));
+				const double dx = x - cx, dy = y - cy;
+				const double d = std::sqrt(dx * dx + dy * dy) - corner;
+				double a = 0.0;
+				if (d <= 0.0)
+					a = maxA;
+				else if (d < R)
+				{
+					const double f = 1.0 - d / R;
+					a = maxA * f * f;
+				}
+				px[static_cast<size_t>(y) * W + x] = static_cast<DWORD>(static_cast<BYTE>(a + 0.5)) << 24;
+			}
+		}
+	}
+	HDC mem = ::CreateCompatibleDC(screen);
+	HGDIOBJ old = ::SelectObject(mem, m_shadowBmp);
+	POINT pos = { pr.left - R, pr.top - R + offY };
+	SIZE sz = { W, H };
+	POINT sp = { 0, 0 };
+	BLENDFUNCTION bf = { AC_SRC_OVER, 0, alpha, AC_SRC_ALPHA };
+	::UpdateLayeredWindow(m_shadow.GetSafeHwnd(), screen, &pos, &sz, mem, &sp, 0, &bf, ULW_ALPHA);
+	::SelectObject(mem, old);
+	::DeleteDC(mem);
+	::ReleaseDC(nullptr, screen);
+	// 팝업 바로 아래에 (팝업보다 위로 오지 않게)
+	m_shadow.SetWindowPos(this, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+}
+
+void CCardPopup::HideShadow()
+{
+	if (m_shadow.GetSafeHwnd() && m_shadow.IsWindowVisible())
+		m_shadow.ShowWindow(SW_HIDE);
+}
+
+void CCardPopup::GrowFrame(double e, BYTE alpha)
+{
+	// 가운데 · 크기를 실수로 보간 → 크기 먼저 반올림, 자리는 가운데에서 (좌우 · 위아래를 따로 반올림하면 1px 씩 흔들림)
+	const CRect& a = m_growStart;
+	const CRect& b = m_growTo;
+	const double acx = (a.left + a.right) / 2.0, acy = (a.top + a.bottom) / 2.0;
+	const double bcx = (b.left + b.right) / 2.0, bcy = (b.top + b.bottom) / 2.0;
+	const double w = a.Width() + (b.Width() - a.Width()) * e;
+	const double h = a.Height() + (b.Height() - a.Height()) * e;
+	const double cxp = acx + (bcx - acx) * e, cyp = acy + (bcy - acy) * e;
+	const int W = (std::max)(1, static_cast<int>(w + 0.5)), H = (std::max)(1, static_cast<int>(h + 0.5));
+	const int L = static_cast<int>(std::floor(cxp - W / 2.0 + 0.5)), T = static_cast<int>(std::floor(cyp - H / 2.0 + 0.5));
+
+	HDC screen = ::GetDC(nullptr);
+	HDC mem = ::CreateCompatibleDC(screen);
+	HBITMAP bmp = ::CreateCompatibleBitmap(screen, W, H);
+	HGDIOBJ oldBmp = ::SelectObject(mem, bmp);
+	{
+		HDC src = ::CreateCompatibleDC(screen);
+		HGDIOBJ os = ::SelectObject(src, m_growBmp.GetSafeHandle());
+		::SetStretchBltMode(mem, HALFTONE);
+		::SetBrushOrgEx(mem, 0, 0, nullptr);
+		::StretchBlt(mem, 0, 0, W, H, src, 0, 0, m_growBmpSize.cx, m_growBmpSize.cy, SRCCOPY);
+		::SelectObject(src, os);
+		::DeleteDC(src);
+	}
+	POINT pos = { L, T };
+	SIZE sz = { W, H };
+	POINT sp = { 0, 0 };
+	BLENDFUNCTION bf = { AC_SRC_OVER, 0, alpha, 0 };   // 그림 전체를 같은 투명도로
+	::UpdateLayeredWindow(GetSafeHwnd(), screen, &pos, &sz, mem, &sp, 0, &bf, ULW_ALPHA);
+	::SelectObject(mem, oldBmp);
+	::DeleteObject(bmp);
+	::DeleteDC(mem);
+	::ReleaseDC(nullptr, screen);
+	UpdateShadow(CRect(L, T, L + W, T + H), alpha);   // 그림자도 같은 자리 · 투명도로
+}
+
 void CCardPopup::PlaceAndShow(int x, int y, int cx, int cy)
 {
 	const bool wasHidden = !IsWindowVisible();
+	if (wasHidden && m_fadeMs > 0 && !m_growFrom.IsRectEmpty())
+	{
+		// 커지며 나타나기: 끝 크기로 한 번 그려 두고, 기준 자리에서 시작 - 장면마다 자리 · 크기 · 그림 · 투명도를 한 번에 (UpdateLayeredWindow)
+		//  계층 창 방식을 새로 (예전 SetLayeredWindowAttributes 상태를 지움)
+		if (GetExStyle() & WS_EX_LAYERED)
+			ModifyStyleEx(WS_EX_LAYERED, 0);
+		ModifyStyleEx(0, WS_EX_LAYERED);
+		m_growTo.SetRect(x, y, x + cx, y + cy);
+		m_growStart = m_growFrom;
+		m_growFrom.SetRectEmpty();   // 한 번만
+		m_growBmp.DeleteObject();
+		m_growBmpSize = CSize(cx, cy);
+		{
+			CClientDC cdc(this);
+			CDC mem;
+			mem.CreateCompatibleDC(&cdc);
+			m_growBmp.CreateCompatibleBitmap(&cdc, (std::max)(1, cx), (std::max)(1, cy));
+			CBitmap* old = mem.SelectObject(&m_growBmp);
+			const CRect full(0, 0, cx, cy);
+			mem.FillSolidRect(full, m_back);
+			if (m_onDraw)
+				m_onDraw(&mem, full);
+			mem.SelectObject(old);
+		}
+		m_growing = true;
+		m_fading = true;
+		m_fadeStart = ::GetTickCount64();
+		m_growT0 = PopupNowMs();
+		GrowFrame(0.0, 0);
+		SetWindowPos(&CWnd::wndTopMost, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+		SetTimer(kFadeTimer, 10, nullptr);
+		return;
+	}
 	if (wasHidden && m_fadeMs > 0)
 	{
 		// 투명하게 보인 뒤 타이머로 조금씩 불투명하게 (계층 창 - 끝나면 계층을 풀어 보통 창으로)
@@ -536,7 +710,10 @@ void CCardPopup::PlaceAndShow(int x, int y, int cx, int cy)
 		m_fadeStart = ::GetTickCount64();
 		SetTimer(kFadeTimer, 15, nullptr);
 	}
+	m_growing = false;
+	m_growFrom.SetRectEmpty();
 	SetWindowPos(&CWnd::wndTopMost, x, y, cx, cy, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+	UpdateShadow(CRect(x, y, x + cx, y + cy), 255);
 	Invalidate(FALSE);
 	if (m_fading)
 		UpdateWindow();   // 첫 그림을 먼저 (투명한 동안 빈 창이 비치지 않게)
@@ -545,6 +722,17 @@ void CCardPopup::PlaceAndShow(int x, int y, int cx, int cy)
 void CCardPopup::EndFade()
 {
 	KillTimer(kFadeTimer);
+	if (m_growing)
+	{
+		// 커지며 나타나기 끝: 원래 자리 · 크기로 (보통 그리기)
+		m_growing = false;
+		m_growBmp.DeleteObject();
+		if (IsWindowVisible())
+		{
+			SetWindowPos(nullptr, m_growTo.left, m_growTo.top, m_growTo.Width(), m_growTo.Height(), SWP_NOACTIVATE | SWP_NOZORDER);
+			UpdateShadow(m_growTo, 255);
+		}
+	}
 	if (!m_fading)
 		return;
 	m_fading = false;
@@ -552,6 +740,11 @@ void CCardPopup::EndFade()
 	{
 		ModifyStyleEx(WS_EX_LAYERED, 0);
 		RedrawWindow(nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
+	}
+	if (m_onShown && IsWindowVisible())
+	{
+		const auto f = m_onShown;
+		f();
 	}
 }
 
@@ -567,6 +760,21 @@ void CCardPopup::OnTimer(UINT_PTR nIDEvent)
 		EndFade();
 		return;
 	}
+	if (m_growing)
+	{
+		// 커지기: 고해상도 시각으로 진행 (타이머 간격이 고르지 않아도 움직임은 고름)
+		const double t = (std::min)(1.0, (PopupNowMs() - m_growT0) / (std::max)(1, m_fadeMs));
+		const double e = 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t);   // ease-out
+		if (t >= 1.0)
+		{
+			GrowFrame(1.0, 255);
+			EndFade();
+			return;
+		}
+		const double ea = (std::min)(1.0, e * 1.6);   // 투명도는 조금 더 빨리 불투명
+		GrowFrame(e, static_cast<BYTE>(ea * 255.0 + 0.5));
+		return;
+	}
 	const double t = (std::min)(1.0, static_cast<double>(::GetTickCount64() - m_fadeStart) / (std::max)(1, m_fadeMs));
 	if (t >= 1.0)
 	{
@@ -580,6 +788,7 @@ void CCardPopup::OnTimer(UINT_PTR nIDEvent)
 
 void CCardPopup::Hide()
 {
+	HideShadow();
 	if (GetSafeHwnd() && IsWindowVisible())
 		ShowWindow(SW_HIDE);
 	if (GetSafeHwnd())
@@ -596,9 +805,23 @@ void CCardPopup::OnPaint()
 	CBitmap bmp;
 	bmp.CreateCompatibleBitmap(&paint, (std::max)(1, rc.Width()), (std::max)(1, rc.Height()));
 	CBitmap* old = mem.SelectObject(&bmp);
-	mem.FillSolidRect(rc, m_back);
-	if (m_onDraw)
-		m_onDraw(&mem, rc);
+	if (m_growing && m_growBmp.GetSafeHandle())
+	{
+		// 커지는 중: 끝 크기로 그려 둔 그림을 지금 크기로 줄여 보임
+		CDC src;
+		src.CreateCompatibleDC(&paint);
+		CBitmap* os = src.SelectObject(&m_growBmp);
+		mem.SetStretchBltMode(HALFTONE);
+		::SetBrushOrgEx(mem.GetSafeHdc(), 0, 0, nullptr);
+		mem.StretchBlt(0, 0, rc.Width(), rc.Height(), &src, 0, 0, m_growBmpSize.cx, m_growBmpSize.cy, SRCCOPY);
+		src.SelectObject(os);
+	}
+	else
+	{
+		mem.FillSolidRect(rc, m_back);
+		if (m_onDraw)
+			m_onDraw(&mem, rc);
+	}
 	paint.BitBlt(0, 0, rc.Width(), rc.Height(), &mem, 0, 0, SRCCOPY);
 	mem.SelectObject(old);
 }

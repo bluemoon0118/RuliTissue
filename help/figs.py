@@ -821,3 +821,83 @@ def fig_settings_player():
     s.button(500, 316, 60, '확인', ACC, 20, 10)
     s.button(568, 316, 60, '취소', COMBO, 20, 10)
     return s.render()
+
+
+def fig_home():
+    # 홈 화면: 큰 이미지 배너(설명 겹쳐 표시) + 패키지 모양 카드 줄 + 한눈에 보기
+    s = Svg(900, 600, '홈 화면 구성')
+    s.window(0, 0, 900, 600, 'RuliTissue v0.93')
+    x = 12
+    for t, w in (('폴더 관리', 64), ('새로고침 (F5)', 80), ('재 스캔', 54), ('목록 관리 ▾', 74), ('관리 도구 ▾', 74)):
+        s.button(x, 36, w, t)
+        x += w + 6
+    s.circle(876, 46, 9, COMBO)
+    s.text(876, 50, '⚙', 11, TEXT, 'middle')
+    x = 12
+    for i, t in enumerate(('⌂ 홈', '영상', '배우', '제작사', '태그', '컬렉션')):
+        w = 54 if len(t) <= 3 else 62
+        s.button(x, 66, w, t, ACC if i == 0 else COMBO)
+        x += w + 4
+    # 배너: 폭 가득 이미지 + 왼쪽 아래 어두운 띠 위에 설명
+    s.rect(12, 94, 876, 250, '#4A5A6A', r=2)
+    s.rect(500, 94, 388, 250, '#55667A', r=0, op=0.5)
+    s.rect(12, 190, 876, 154, '#10161A', r=0, op=0.55)
+    s.circle(860, 116, 13, '#10161A', '#A7B6C2', 1)
+    s.path('M852,113 L856,113 L861,108 L861,124 L856,119 L852,119 Z', TEXT)
+    s.line(864, 112, 870, 120, TEXT, 1.6)
+    s.line(870, 112, 864, 120, TEXT, 1.6)
+    s.text(28, 204, '오늘의 추천', 11, BLUE, weight='bold')
+    s.text(28, 228, '영상 제목이 여기에 큰 글자로 두 줄까지', 18, TEXT, weight='bold')
+    s.text(28, 250, 'ABC-123  ·  STUDIO  ·  2024-05-01', 11, TEXT, weight='bold')
+    s.rect(232, 240, 58, 13, 'none', TEXT, r=1)
+    s.text(236, 250, '1080p', 8, TEXT, weight='bold')
+    s.rect(264, 240, 26, 13, TEXT, r=0)
+    s.text(277, 250, 'FHD', 7, '#202B33', 'middle', 'bold')
+    s.rect(296, 240, 40, 13, '#A7B6C2', r=0)
+    s.text(316, 250, '검열됨', 7, '#202B33', 'middle', 'bold')
+    s.text(344, 251, '★ 4.5', 11, GOLD, weight='bold')
+    s.text(28, 270, '배우 이름 하나', 11, TEXT, weight='bold')
+    s.text(28, 286, '배우 이름 둘', 11, TEXT, weight='bold')
+    s.text(28, 304, '최근에 추가했는데 아직 안 본 영상입니다.', 10, SUB, weight='bold')
+    s.button(28, 314, 64, '▶ 재생', ACC, 22)
+    s.button(98, 314, 70, '영상 상세', COMBO, 22)
+    s.button(174, 314, 70, '다른 추천', COMBO, 22)
+    s.rect(262, 292, 80, 44, '#FFFFFF', r=2)
+    s.text(302, 319, 'LOGO', 13, '#7A1E1E', 'middle', 'bold')
+    # 카드 줄 (패키지 모양)
+    covers = ['#3B5163', '#4A3F5C', '#3F5A4B', '#5C4A3B', '#3B4E5C', '#55435A', '#3F4F5A', '#4F5A3F', '#5A4F3F', '#3F475A']
+    for r, (title, hint) in enumerate((('이어 보기', '보던 곳부터 · 8편'), ('최근 추가', '파일 날짜가 최근인 영상 · 24편'))):
+        y0 = 356 + r * 112
+        s.text(14, y0 + 12, title, 12, TEXT, weight='bold')
+        s.text(14 + len(title) * 13 + 8, y0 + 12, hint, 9, SUB2)
+        s.button(840, y0, 20, '‹', COMBO, 18)
+        s.button(864, y0, 20, '›', COMBO, 18)
+        for i in range(12):
+            cx = 14 + i * 74
+            if cx + 66 > 888:
+                break
+            s.rect(cx, y0 + 20, 66, 88, covers[(i + r * 3) % len(covers)], r=3)
+            s.play(cx + 33, y0 + 60, 9, op=0.3)
+            if r == 0:
+                s.rect(cx, y0 + 104, 66, 4, '#3A3D44', r=0)
+                s.rect(cx, y0 + 104, 20 + i * 4, 4, '#E5484D', r=0)
+            if r == 1 and i < 3:
+                s.rect(cx + 5, y0 + 25, 30, 13, ACC, r=3)
+                s.text(cx + 20, y0 + 35, 'NEW', 8, TEXT, 'middle', 'bold')
+            if i in (1, 4, 6):
+                yy = y0 + (90 if r == 0 else 94)
+                s.rect(cx + 5, yy, 32, 13, '#000000', r=3, op=0.65)
+                s.text(cx + 21, yy + 10, '★ 4.5', 8, GOLD, 'middle', 'bold')
+    # 팝업 카드 (마우스를 올린 카드 위)
+    px, py = 381, 352
+    s.rect(px, py, 220, 170, '#202B33', '#5A5E66', r=3)
+    s.rect(px + 1, py + 1, 218, 122, '#3B5163', r=2)
+    s.play(px + 110, py + 62, 14, op=0.45)
+    s.path(f'M{px + 1},{py + 1} L{px + 33},{py + 1} L{px + 1},{py + 33} Z', '#A82A2A')
+    s.text(px + 10, py + 19, '★', 9, TEXT)
+    s.circle(px + 202, py + 18, 9, '#10161A', '#A7B6C2', 1)
+    s.text(px + 7, py + 140, 'ABC-123', 10, TEXT, weight='bold')
+    s.text(px + 7, py + 156, '영상 제목 …', 9, SUB)
+    for n, (cx, cy) in enumerate([(12, 66), (14, 200), (220, 246), (256, 296), (878, 104), (826, 366), (47, 385), (px, py)], 1):
+        s.call(cx, cy, n)
+    return s.render()

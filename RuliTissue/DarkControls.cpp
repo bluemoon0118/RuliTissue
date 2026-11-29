@@ -345,6 +345,8 @@ void CDarkButton::DrawItem(LPDRAWITEMSTRUCT lpDIS)
 			VectorIcon::Tag(&dc, sq, iconColor, 1.0);      // 태그: 꼬리표 (태그 기본 이미지)
 		else if (m_icon == ICON_COLLECTION)
 			VectorIcon::Collection(&dc, sq, iconColor, 1.0);   // 컬렉션: 겹친 화면 + 재생
+		else if (m_icon == ICON_HOME)
+			VectorIcon::Home(&dc, sq, iconColor, 0.92);        // 홈: 집
 		else if (m_icon == ICON_GENDER_ALL)
 			VectorIcon::GenderBoth(&dc, sq, iconColor, 0.95);
 		else if (m_icon == ICON_FEMALE)

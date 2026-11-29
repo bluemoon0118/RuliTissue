@@ -25,7 +25,8 @@ class CSeriesDlg;   // 품번 관리 창 (OpenSeriesManager)
 class CVideoCheckDlg;   // 영상 검사 창 (모달리스, OpenVideoCheck)
 #include "DropCounter.h"
 #include "ScreenshotExtractor.h"
-#include "YearView.h"
+#include "YearView.h"
+#include "HomeView.h"   // 홈 탭 (넷플릭스 홈처럼)
 #include "PlayerView.h"   // 내장 플레이어 (libmpv)
 #include "PreviewVideo.h"
 #include "WallRenderer.h"
@@ -105,7 +106,7 @@ protected:
 	void UpdateModeButtons();
 	static inline const COLORREF& kScrollColor = TCOL(TC_SCROLL); // #6C7478 (스크롤바 배경)
 	static inline const COLORREF& kThumbBackColor = TCOL(TC_THUMB); // #2A353D (격자 이미지 배경)
-	CDarkScrollBar m_scrollBars[13];
+	CDarkScrollBar m_scrollBars[14];
 	void CreateScrollBars();
 	CListCtrl  m_list;
 	CEdit      m_editSearch;
@@ -153,6 +154,26 @@ protected:
 	void EnterPlayer(int idx);
 	void ExitPlayer();
 	void ApplyPlayerPane();             // 플레이어 자리 안의 다른 컨트롤 숨김 (LayoutControls 끝)
+	// 홈 탭: 맨 왼쪽 [홈] 버튼 → 탭 줄 아래 ~ 아래 버튼 줄 위 전체를 홈 화면(CHomeView)이 덮음 (그 안의 다른 컨트롤은 숨김)
+	//  - 다른 탭 버튼을 누르면 홈을 닫고 그 탭으로, 홈에서 내장 플레이어로 재생하면 [◀ 목록] · Esc 로 홈으로 돌아옴
+	//  - 프로그램을 시작하면 늘 홈 (마지막으로 보던 탭은 기억하지 않음)
+	CHomeView   m_homeView;
+	CDarkButton m_homeButton;
+	bool m_homeOn = false;
+	bool m_homeReturn = false;          // 홈에서 내장 플레이어로 재생 중 (플레이어를 닫으면 홈으로)
+	std::vector<HWND> m_homeHidden;     // 홈 화면이 덮어서 숨긴 컨트롤
+	int  m_homeHero = -1;               // 배너 영상 (-1 = 오늘의 추천을 새로 고름)
+	CString m_homeHeroReason;           // 배너 설명 (고른 이유)
+	unsigned m_homeSeed = 0;            // [랜덤 추천] 줄 (홈을 열 때마다 바뀜)
+	void ShowHome(bool on, bool keepState = false);   // keepState: 재생하고 돌아옴 (배너 · 랜덤 줄 · 스크롤 그대로)
+	void ApplyHomePane();               // 홈 자리 안의 다른 컨트롤 숨김 (LayoutControls 끝)
+	void BuildHomeData(bool resetScroll);
+	void PickHomeHero(bool next);       // next: [다른 추천] (지금 배너와 다른 영상)
+	CHomeView::Hero MakeHomeHero(int idx) const;
+	CString HomeHeroPreviewFile() const;   // 배너 미리보기 영상 (설정 [홈]에서 켬 + 미리보기 파일이 있을 때, 아니면 빈 문자열)
+	void PlayFromHome(int idx);
+	void HomeContextMenu(int idx, CPoint screen);
+	afx_msg void OnBnClickedHome();
 	void OpenExternal(int idx);         // 기본 플레이어(연결 프로그램)로 열기
 	static CString ResumeKey(const CString& path);
 	double LoadResume(const CString& path);
@@ -166,6 +187,7 @@ protected:
 	//  세로: 가로가 더 긴 이미지 = 오른쪽 절반, 세로가 더 긴 이미지 = 폭에 맞춰 비율 유지 (넘치면 위아래를 잘라 가운데)
 	CDarkButton m_videoViewBtns[2];
 	bool m_videoPortrait[4] = {};      // 화면별: [1] 배우 출연작, [2] 제작사 · 레이블 영상, [3] 태그 영상 (레지스트리 …Actor / …Studio / …Tag) - [0] 영상 탭은 [패키지] 보기로 옮김
+	bool m_coverFill = false;          // GetVideoCover: 비율을 지키며 칸을 가득 채우게 자른 커버 (홈 큰 이미지 배너, 그리는 동안만 켬)
 	bool m_coverPortrait = false;      // GetVideoCover: 세로 카드용으로 자른 커버 (그리는 동안만 켬)
 	int  m_pcardW = 160, m_pcardH = 213;   // 세로 카드 크기
 	int  VideoViewSlot() const           // [격자|리스트|패키지] 버튼이 있는 영상 화면 (-1 = 없음) - 화면별로 따로 저장
@@ -217,6 +239,7 @@ protected:
 	bool WallShouldPlay();
 	void ApplyWallPlayState(bool play);
 	void DrawWallOverlay(CDC* dc, const CRect& rc);
+	void DrawPartZoneCells(CDC* dc, const CRect& card, int n, int hotPart, int selPart);   // 파트 칸 n 개 그리기 (hotPart · selPart -1 = 없음)
 	void DrawWallPartZones(CDC* dc, int g, const CRect& card, int hotPart = -2);   // hotPart: -2 = 격자의 마우스 상태 (올라가 있을 때만), 그 밖 = 그 파트를 올라간 칸으로 (-1 = 없음) 항상 그림   // 분할 영상 파트 칸 (구분선 + 번호, 올라간 칸 흰 테두리, 고른 파트 파란 줄) - 색 키 글자 창용
 	// [격자] · [패키지] 분할 영상 미리보기 재생 중: 재생 창 위에 파트 칸 ([월 모드] 와 같은 그림, 겹친 투명 글자 창)
 	CWallOverlay m_gridPartOverlay;
@@ -226,6 +249,7 @@ protected:
 	bool   m_gridPartShowZones = false;   // 글자 창에 파트 칸을 그림 (분할 영상, 마우스가 움직이는 중)
 	bool   m_gridPartShowCheck = false;   // 글자 창에 체크 칸을 그림 (미리보기가 카드 왼쪽 위 체크 칸을 가림)
 	void   DrawGridHoverOverlay(CDC* dc);   // m_gridPartOverlay 내용: 파트 칸 + 체크 칸
+	void   DrawHomePopupCoverOverlay(CDC* dc, int item, const CRect& rc);   // 홈 패키지 팝업 미리보기 위: 왼쪽 위 별점 리본 (rc = 커버 자리)
 	void UpdateGridPartOverlay();
 	CPoint    m_gridPartMouse;            // 마지막 마우스 위치 (화면 좌표) - 멈춰 있으면 파트 칸을 숨김
 	ULONGLONG m_gridPartMoveTick = 0;     // 마우스가 마지막으로 움직인 시각
@@ -476,6 +500,8 @@ protected:
 	ULONGLONG  m_pkgRepaintTick = 0;      // 팝업 다시 그린 시각 (커버를 읽는 중일 수 있어 0.25초마다)
 	bool       m_treeCardDraw = false;    // 제작사 [계층] 노드로 카드를 그리는 중 (격자 마우스 오버 표시 없음)
 	bool       m_popupCardDraw = false;   // 팝업에 카드를 그리는 중 (마우스 오버 표시 · 페이드 없음)
+	const std::vector<int>* m_drawParts = nullptr;   // DrawVideoCardAt(row -1): 분할 영상 파트들 (재생 시간 합 - 홈 팝업 카드)
+	bool       m_popupHomeHost = false;   // 홈 팝업 카드를 그리는 중 (집계 마우스 오버 배경 · 재생 횟수 구멍 색은 홈 팝업 창 기준)
 	void CheckPackageHover();
 	// [패키지] 팝업 카드: 커버에 마우스 → 미리보기 (재생 창은 팝업의 자식, m_previewPlayers 를 같이 씀), 분할 영상은 파트 칸 (팝업에서 고름)
 	bool         m_pkgPreviewOn = false;   // 팝업 카드에서 미리보기 재생 중 (재생 창의 부모 = 팝업)
@@ -491,9 +517,11 @@ protected:
 	int              m_castMore = 0;    // 화면 폭을 넘어 못 그린 배우 수 ("+N")
 	int              m_castItem = -1;   // 마우스가 올라간 배우 수의 영상 항목
 	ULONGLONG        m_castTick = 0;
-	bool VideoCardCountZone(int g, const CRect& card, int which, CRect& zone, bool popupCard = false);   // popupCard: [패키지] 팝업의 [격자] 카드 (보기 방식과 관계없이 계산)   // 영상 카드(가로) 아래 개수 줄의 자리 (which 0 = 태그 수, 1 = 배우 수 - 격자 좌표, 0 개면 false)
+	bool VideoCardCountZone(int g, const CRect& card, int which, CRect& zone, bool popupCard = false);
+	bool VideoCardCountZoneItem(int item, const CRect& card, int cardH, int which, CRect& zone);   // 영상 번호로 (cardH = 카드 높이 - 개수 줄은 카드 맨 아래 칸)   // popupCard: [패키지] 팝업의 [격자] 카드 (보기 방식과 관계없이 계산)   // 영상 카드(가로) 아래 개수 줄의 자리 (which 0 = 태그 수, 1 = 배우 수 - 격자 좌표, 0 개면 false)
 	int              m_castKind = 0;    // 팝업 종류: 1 = 출연 배우 카드, 2 = 태그 칩
 	bool             m_castInPkg = false;   // 개수 자리가 [패키지] 팝업 카드의 것 (배경 다시 그림은 팝업)
+	bool             m_castInHome = false;  // 개수 자리가 홈 패키지 팝업 카드의 것
 	CRect            m_castCardRect;    // 개수 자리 배경을 칠한 카드 (격자 좌표 - 바뀌면 다시 그림)
 	CString          m_castTags;        // 태그 팝업에 그릴 태그 (쉼표 목록)
 	void CheckCastHover();
@@ -928,6 +956,7 @@ protected:
 	Gdiplus::Bitmap* GetStudioLogo(const CString& path);
 	void DrawStudioMark(CDC* dc, const CRect& img, const CString& studio, const CString& label = CString());   // 레이블이 있으면 레이블 이미지
 	void DrawVideoCard(CDC* dc, int row, const CRect& card, bool selected, bool focused);
+	void DrawVideoCardAt(CDC* dc, int row, int item, const CRect& card, bool selected, bool focused);   // row -1 = 목록에 없는 영상 item (홈 팝업 카드 - 분할 파트 칸 · 스크린샷 표시 없음)
 	void DrawPartZones(CDC* dc, int row, const CRect& rc, const CRect& img, int radius, bool show);   // 분할 영상 합쳐 보기 카드: img 위에 파트 칸 · 번호 (show = 마우스가 이미지 위)
 
 	// 메시지 처리기
@@ -1027,7 +1056,7 @@ protected:
 	const CMediaInfoLabel::Info* CardMediaInfo(const CString& path);   // 있으면 정보, 없으면 백그라운드 읽기 요청 후 nullptr
 	afx_msg LRESULT OnCardMediaReady(WPARAM wParam, LPARAM lParam);
 	// 영상 카드 이미지: 백그라운드 스레드에서 이미지 파일을 찾아 읽고 카드 크기로 줄여 둠 (읽는 동안 카드에 "불러오는 중" 표시)
-	struct CoverJob { CString key; CString videoPath; int w = 0; int h = 0; UINT gen = 0; int item = -1; CString cacheFile; bool portrait = false; };   // portrait: 세로 카드용 자르기   // cacheFile: 이동식 디스크 영상의 커버 캐시
+	struct CoverJob { CString key; CString videoPath; int w = 0; int h = 0; UINT gen = 0; int item = -1; CString cacheFile; bool portrait = false; bool fill = false; };   // fill: 칸을 가득 채우게 자르기 (홈 큰 이미지 배너)   // portrait: 세로 카드용 자르기   // cacheFile: 이동식 디스크 영상의 커버 캐시
 	struct CoverQueue
 	{
 		std::mutex mx;
@@ -1043,6 +1072,13 @@ protected:
 	void ClearVideoCovers();                                     // 카드 이미지 캐시 · 대기열 비우기
 	void StopCoverThreads();
 	afx_msg LRESULT OnCoverReady(WPARAM wParam, LPARAM lParam);
+	void InvalidateCoverItem(int item);   // 그 영상 커버가 보이는 곳(격자 · 리스트 · 컬렉션 · 홈 · 연도별)을 다시 그림
+	// 이미지 불러오는 중 표시 (점 세 개 물결): 그리면서 그 영상을 적어 두고, 타이머(0.05초)가 그 자리만 다시 그림 - 적힌 게 없으면 타이머를 멈춤
+	static const UINT_PTR kLoadAnimTimer = 0x4C44;
+	std::set<int> m_loadAnimItems;
+	bool m_loadAnimPkg = false;   // [패키지] 팝업 카드에 그렸음
+	bool m_loadAnimOn = false;
+	void NoteCoverLoading(int item);
 	// 영상 스크린샷 추출 (오른쪽 클릭 [스크린샷 추출...]) - 백그라운드 스레드 하나, 진행은 창 제목에
 	std::thread       m_shotThread;
 	std::atomic<bool> m_shotCancel{ false };

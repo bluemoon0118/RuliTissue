@@ -356,6 +356,21 @@
 #define IDC_STG_SCATTERED               1429
 #define IDC_SET_PREVIEW_CLEAN           1430
 #define IDC_SET_DEL_SERIES              1431
+#define IDC_BTN_HOME                    1432
+#define IDC_HOME_VIEW                   1433
+#define IDC_SET_TAB7                    1434
+#define IDC_SET_HOME_HERO               1435
+#define IDC_SET_HOME_STATS              1436
+#define IDC_SET_HOME_ROWS               1437
+#define IDC_SET_HOME_UP                 1438
+#define IDC_SET_HOME_DOWN               1439
+#define IDC_SET_HOME_RESET              1440
+#define IDC_SET_HOME_CARDS              1441
+#define IDC_SET_HOME_DESC               1442
+#define IDC_SET_HOME_HERO_STYLE         1443
+#define IDC_SET_HOME_HERO_PREVIEW       1444
+#define IDC_SET_HOME_HERO_OVERLAY       1445
+#define IDC_SET_HOME_ROW_STYLE          1446
 #define IDC_VIDEO_MODE_WALL             1327
 #define IDC_DETAIL_BAR                  1328
 #define IDC_ACTOR_VIEW_GRID             1329
@@ -454,7 +469,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        152
 #define _APS_NEXT_COMMAND_VALUE         33061
-#define _APS_NEXT_CONTROL_VALUE         1432
+#define _APS_NEXT_CONTROL_VALUE         1447
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

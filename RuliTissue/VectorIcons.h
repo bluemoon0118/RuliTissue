@@ -21,6 +21,10 @@ namespace VectorIcon
 	void Barcode(CDC* dc, const CRect& area, COLORREF col, double fill = 1.0);     // 바코드 (품번 관리 - 목록 관리 메뉴)
 	void Plugin(CDC* dc, const CRect& area, COLORREF col, double fill = 1.0);      // 퍼즐 조각 (플러그인 - 메뉴 · 실행 창 아이콘)
 	void PieChart(CDC* dc, const CRect& area, COLORREF col, double fill = 1.0);    // 한 조각이 떨어진 파이 차트 (저장 공간 - 메뉴 · 창 아이콘)
+	void Home(CDC* dc, const CRect& area, COLORREF col, double fill = 1.0);        // 집 (지붕 + 몸통 + 문 구멍 - 홈 탭)
+	// 이미지 불러오는 중: 점 세 개가 차례로 밝아졌다 어두워짐 (1.2초 주기, 지금 시각으로 모양이 정해짐 - 움직이려면 주인이 타이머로 다시 그림)
+	//  점 지름 = area 짧은 변의 9% × fill (3 ~ 16 픽셀), 가운데 배치
+	void LoadingDots(CDC* dc, const CRect& area, COLORREF col, double fill = 1.0);
 	// 메뉴 아이콘 (오른쪽 클릭 메뉴 왼쪽 - DarkMenu)
 	void Trash(CDC* dc, const CRect& area, COLORREF col, double fill = 1.0);       // 휴지통 (삭제)
 	void MinusCircle(CDC* dc, const CRect& area, COLORREF col, double fill = 1.0); // 원 + 빼기 (컬렉션에서 빼기)

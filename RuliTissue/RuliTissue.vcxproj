@@ -117,6 +117,7 @@
     <ClInclude Include="StudioTreeView.h" />
     <ClInclude Include="FileManageDlg.h" />
     <ClInclude Include="YearView.h" />
+    <ClInclude Include="HomeView.h" />
     <ClInclude Include="TagLinkDlg.h" />
     <ClInclude Include="BulkNameDlg.h" />
     <ClInclude Include="TextInfoDlg.h" />
@@ -168,6 +169,7 @@
     <ClCompile Include="ImageViewerWnd.cpp" />
     <ClCompile Include="Theme.cpp" />
     <ClCompile Include="YearView.cpp" />
+    <ClCompile Include="HomeView.cpp" />
     <ClCompile Include="TagLinkDlg.cpp" />
     <ClCompile Include="ScreenshotExtractor.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>

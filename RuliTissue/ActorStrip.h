@@ -98,10 +98,30 @@ public:
 	// 부드럽게 나타나기: 0 보다 크면 숨어 있다가 보일 때 이 시간(ms) 동안 투명 → 불투명 (끝나면 보통 창으로 - 안의 재생 창 등도 그대로 보이게)
 	int  m_fadeMs = 0;
 	bool IsFading() const { return m_fading; }
+	// 커지며 나타나기 (m_fadeMs > 0 일 때): 다음 Show 를 이 자리(화면 좌표 - 보통 기준 카드)에서 시작해 원래 크기 · 자리까지 점점 커지게
+	//  나타나는 동안은 다 그린 그림 한 장을 줄여 보임 (끝나면 보통 그리기)
+	void SetGrowFrom(const CRect& screenRc) { m_growFrom = screenRc; }
+	std::function<void()> m_onShown;   // 다 나타남 (투명 · 커지기 끝 - 예: 바로 미리보기 재생)
+	// 부드러운 그림자: 팝업 둘레에 아래로 조금 내려간 흐린 검은 그림자 (별도 반투명 창 - 팝업 바로 아래, 마우스 통과) - 아래 창과 색이 같아도 구분되게
+	bool m_softShadow = false;
 
 protected:
 	bool      m_fading = false;
 	ULONGLONG m_fadeStart = 0;
+	CRect     m_growFrom, m_growStart, m_growTo;   // 커지며 나타나기: 다음 Show 의 시작 자리 · 지금 시작 자리 · 끝 자리 (화면 좌표)
+	bool      m_growing = false;
+	CBitmap   m_growBmp;              // 끝 크기로 한 번 그려 둔 그림 (커지는 동안 줄여 보임)
+	CSize     m_growBmpSize;
+	double    m_growT0 = 0;           // 커지기 시작 (고해상도 시각 ms - GetTickCount 는 15.6ms 단위라 걸음이 고르지 않음)
+	void      GrowFrame(double e, BYTE alpha);   // 커지는 한 장면: 자리 · 크기 · 그림 · 투명도를 UpdateLayeredWindow 한 번에 (떨림 없이)
+	CWnd      m_shadow;                // 그림자 창
+	HBITMAP   m_shadowBmp = nullptr;   // 그림자 그림 (32비트 미리 곱한 알파, 크기가 바뀔 때만 다시)
+	CSize     m_shadowSize;
+	void      UpdateShadow(const CRect& popupScreen, BYTE alpha);
+	void      HideShadow();
+public:
+	~CCardPopup() override { if (m_shadowBmp) ::DeleteObject(m_shadowBmp); }
+protected:
 	static const UINT_PTR kFadeTimer = 1;
 	void PlaceAndShow(int x, int y, int cx, int cy);   // 자리 · 크기 맞춰 보임 (숨어 있었으면 m_fadeMs 로 나타남)
 	void EndFade();                                    // 투명 효과 끝 (불투명 · 보통 창)

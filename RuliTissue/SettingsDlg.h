@@ -4,6 +4,7 @@
 #include "DarkTheme.h"
 #include "VideoLibrary.h"
 #include "PluginHost.h"
+#include "HomeView.h"   // HomeConfig (설정 [홈] 탭)
 
 // ---------------------------------------------------------------------------
 // 테마 미리보기: 고른 테마의 색으로 화면 조각(카드 · 목록 · 입력 칸 · 칩 · 버튼)을 작게 그림 (적용은 다시 시작할 때)
@@ -52,7 +53,7 @@ public:
 	int  m_detailStrip = 0;  // [영상 상세 태그 아래] 0 = 출연 배우 카드, 1 = 영상 스크린샷
 	int  m_shotCols = 3;     // 영상 스크린샷 가로 배치 수 (1 ~ 10)
 	int  m_themeIndex = 0;   // [테마] 고른 테마 번호 (Theme::Name, 다시 시작하면 적용)
-	int  m_startPage = -1;   // 처음 보일 탭 (-1 = 마지막으로 본 탭, 4 = [플러그인])
+	int  m_startPage = -1;   // 처음 보일 탭 (-1 = 첫 탭 [홈], 4 = [플러그인])
 
 #ifdef AFX_DESIGN_TIME
 	enum { IDD = IDD_SETTINGS };
@@ -67,7 +68,7 @@ protected:
 
 	void UpdateCounts();        // 체크박스 글자에 개수 표시
 	// 탭: [표시] [상세 화면] [테마] [DB 관리] [플러그인] - 리소스에서 페이지마다 x 400 DLU 씩 떨어뜨려 둔 컨트롤을 첫 페이지 자리로 옮기고 탭마다 보이기 / 숨기기
-	static const int kPages = 6;   // [플레이어] 탭은 리소스 x 2000 대 (페이지 5), 탭 버튼은 [상세 화면] 오른쪽
+	static const int kPages = 7;   // [플레이어] 탭은 리소스 x 2000 대 (페이지 5), 탭 버튼은 [상세 화면] 오른쪽 / [홈] 탭은 x 2400 대 (페이지 6), 탭 버튼은 맨 왼쪽
 	CDarkButton m_tabs[kPages];
 	std::vector<std::pair<HWND, int>> m_pageCtrls;   // (컨트롤, 페이지 번호)
 	int  m_page = 0;
@@ -79,6 +80,19 @@ protected:
 	afx_msg void OnTab4() { ShowPage(3); }
 	afx_msg void OnTab5() { ShowPage(4); }
 	afx_msg void OnTab6() { ShowPage(5); }
+	afx_msg void OnTab7() { ShowPage(6); }
+	// [홈] 탭: 배너 · 한눈에 보기 켜기, 카드 줄 목록 (체크 = 보이기, [위로] [아래로] = 순서), 줄마다 카드 수 - 확인을 누르면 저장 (HomeConfig)
+	CListCtrl m_homeRows;
+	std::vector<HomeConfig::RowSetting> m_homeRowSet;   // 목록 순서 그대로
+	bool m_homeFilling = false;
+	void FillHomeRows(int select);
+	void ReadHomeChecks();                              // 목록 체크 → m_homeRowSet
+	void UpdateHomeDesc();
+	afx_msg void OnHomeRowChanged(NMHDR* pNMHDR, LRESULT* pResult);
+	afx_msg void OnBnClickedHomeUp();
+	afx_msg void OnBnClickedHomeDown();
+	afx_msg void OnBnClickedHomeReset();
+	afx_msg void OnHomeHeroCheck();                     // [배너] 체크 → [배너 모양] 활성
 	// [플러그인] 탭: plugins 폴더의 플러그인 목록 (체크 = 사용, 확인을 누르면 저장)
 	CListCtrl m_pluginList;
 	std::vector<PluginInfo> m_plugins;

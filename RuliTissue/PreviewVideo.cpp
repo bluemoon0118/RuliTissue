@@ -544,6 +544,13 @@ void CPreviewPlayer::MoveToAnchor(const CRect& anchorScreen)
 		PlacePopup();   // 아직 안 보이면(영상 여는 중) 보일 때 새 자리로
 }
 
+void CPreviewPlayer::SetMuted(bool muted)
+{
+	m_muted = muted;
+	if (m_player)
+		m_player->SetMute(muted ? TRUE : FALSE);
+}
+
 void CPreviewPlayer::Pause()
 {
 	if (m_paused)
@@ -601,7 +608,7 @@ void CPreviewPlayer::OnPlayerEvent(int type)
 	if (type == MFP_EVENT_TYPE_MEDIAITEM_SET)
 	{
 		// 소리 끄고, 비율 유지 (남는 곳은 테두리 색), 바로 재생
-		m_player->SetMute(TRUE);
+		m_player->SetMute(m_muted ? TRUE : FALSE);
 		m_player->SetAspectRatioMode(MFVideoARMode_PreservePicture);
 		m_player->SetBorderColor(m_border);
 		PlacePopup();   // 팝업: 영상 비율로 크기를 정하고 보임

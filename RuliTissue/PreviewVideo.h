@@ -64,6 +64,8 @@ public:
 	void Pause();                                    // 일시정지 (월 모드: 프로그램이 뒤에 있거나 스크롤 중)
 	void Resume();                                   // 이어서 재생
 	bool IsPaused() const { return m_paused; }
+	void SetMuted(bool muted);                       // 소리 끔 / 켬 (기본 끔 - 다음 파일에도 그대로)
+	bool IsMuted() const { return m_muted; }
 	bool StartPopup(CWnd* owner, const CRect& anchorScreen, int width, const CString& file, COLORREF border);   // anchor 가운데에 겹쳐서 (width <= 0 = anchor 크기 그대로)
 	void Stop();
 	bool IsPlaying() const { return GetSafeHwnd() != nullptr; }
@@ -79,7 +81,8 @@ protected:
 	CString                 m_file;
 	COLORREF                m_border = RGB(0, 0, 0);
 	bool                    m_popup = false;
-	bool                    m_paused = false;
+	bool                    m_paused = false;
+	bool                    m_muted = true;      // 소리 끔 (기본 - 홈 배너 미리보기는 뮤트 버튼으로 켬)
 	bool                    m_showOnResume = false;   // 멈춘 동안 영상이 준비됨 → 다시 재생할 때 보임
 	CRect                   m_anchor;     // 팝업: 겹칠 카드 (화면 좌표)
 	int                     m_popupW = 480;

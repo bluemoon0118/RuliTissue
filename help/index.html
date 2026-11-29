@@ -49,10 +49,10 @@ figure.anim.paused figcaption::after{content:'  (멈춤 - 누르면 다시 재�
 </style>
 </head>
 <body>
-<nav><div class="brand">RuliTissue<small>설명서 · v0.92</small></div><a class="lv1" href="#start">시작하기</a><a class="lv1" href="#layout">화면 구성</a><a class="lv1" href="#video">영상 탭</a><a class="lv1" href="#detail">영상 상세</a><a class="lv1" href="#player">내장 플레이어</a><a class="lv2" href="#play-count">재생 기록</a><a class="lv1" href="#input">정보 입력 (txt · 붙여넣기)</a><a class="lv1" href="#preview">미리보기 영상</a><a class="lv1" href="#actor">배우 탭</a><a class="lv2" href="#actor-drill">배우 출연작 화면</a><a class="lv1" href="#studio">제작사 탭</a><a class="lv2" href="#studio-drill">제작사 영상 화면</a><a class="lv1" href="#tag">태그 탭</a><a class="lv1" href="#collection">컬렉션 탭</a><a class="lv1" href="#series">품번 관리</a><a class="lv2" href="#manage-actor">배우 관리</a><a class="lv2" href="#manage-studio">제작사 관리</a><a class="lv2" href="#manage-tag">태그 관리</a><a class="lv2" href="#manage-file">파일 관리</a><a class="lv2" href="#video-check">영상 검사</a><a class="lv2" href="#dup-check">중복 파일 검사</a><a class="lv1" href="#plugin">플러그인</a><a class="lv1" href="#settings">설정</a><a class="lv1" href="#data">데이터와 백업</a><a class="lv1" href="#keys">단축키</a></nav>
+<nav><div class="brand">RuliTissue<small>설명서 · v0.93</small></div><a class="lv1" href="#start">시작하기</a><a class="lv1" href="#layout">화면 구성</a><a class="lv1" href="#home">홈</a><a class="lv1" href="#video">영상 탭</a><a class="lv1" href="#detail">영상 상세</a><a class="lv1" href="#player">내장 플레이어</a><a class="lv2" href="#play-count">재생 기록</a><a class="lv1" href="#input">정보 입력 (txt · 붙여넣기)</a><a class="lv1" href="#preview">미리보기 영상</a><a class="lv1" href="#actor">배우 탭</a><a class="lv2" href="#actor-drill">배우 출연작 화면</a><a class="lv1" href="#studio">제작사 탭</a><a class="lv2" href="#studio-drill">제작사 영상 화면</a><a class="lv1" href="#tag">태그 탭</a><a class="lv1" href="#collection">컬렉션 탭</a><a class="lv1" href="#series">품번 관리</a><a class="lv2" href="#manage-actor">배우 관리</a><a class="lv2" href="#manage-studio">제작사 관리</a><a class="lv2" href="#manage-tag">태그 관리</a><a class="lv2" href="#manage-file">파일 관리</a><a class="lv2" href="#video-check">영상 검사</a><a class="lv2" href="#dup-check">중복 파일 검사</a><a class="lv1" href="#plugin">플러그인</a><a class="lv1" href="#settings">설정</a><a class="lv1" href="#data">데이터와 백업</a><a class="lv1" href="#keys">단축키</a></nav>
 <main>
 <h1>RuliTissue 설명서</h1>
-<p class="hint">v0.92 기준 · 그림은 실제 화면을 단순하게 그린 것이라 세부 모양은 다를 수 있습니다 · 어느 화면에서든 <kbd>F1</kbd> 을 누르면 그 화면의 장이 열립니다.</p>
+<p class="hint">v0.93 기준 · 그림은 실제 화면을 단순하게 그린 것이라 세부 모양은 다를 수 있습니다 · 어느 화면에서든 <kbd>F1</kbd> 을 누르면 그 화면의 장이 열립니다.</p>
 <section id="start"><h2>시작하기</h2>
 <p>RuliTissue 는 PC 에 있는 영상 파일을 배우 · 제작사 · 태그 · 컬렉션으로 정리해서 보는 프로그램입니다.
 영상 파일은 그대로 두고, 정보(제목 · 배우 · 별점 등)는 프로그램 DB 에 따로 저장합니다.</p>
@@ -446,7 +446,7 @@ figure.anim.paused figcaption::after{content:'  (멈춤 - 누르면 다시 재�
 <circle cx="12" cy="500" r="10" fill="#F29D49" stroke="#10161A" stroke-width="1.5"/>
 <text x="12" y="504" font-size="11" fill="#10161A" text-anchor="middle" font-weight="bold">8</text>
 </svg><figcaption>메인 화면 (영상 탭)</figcaption></figure>
-<ol class="callouts"><li><b>폴더 · 새로고침</b> - [폴더 관리] 로 등록 폴더 추가 · 제거, [새로고침] <kbd>F5</kbd> 은 새 파일 찾기, [재 스캔] 은 저장된 영상에도 폴더 구조를 다시 적용해 빈 배우 · 제작사 · 발매일을 채웁니다.</li><li><b>[목록 관리 ▾] · [관리 도구 ▾] · 검색</b> - [목록 관리 ▾] 는 배우 / 제작사 / 태그 / 품번 관리 창, [관리 도구 ▾] 는 파일 관리 · 영상 검사 · 중복 파일 검사 · 플러그인을 엽니다. 검색 칸은 이름 · 품번 · 제목 · 배우 · 제작사 · 태그를 바로 찾습니다 (띄어 쓰면 모두 포함하는 것만).</li><li><b>설정 (톱니바퀴)</b> - <a href="#settings">설정 창</a>. 미리보기를 만드는 동안에는 톱니바퀴가 돌고, 오른쪽 클릭으로 만들기를 멈출 수 있습니다.</li><li><b>탭</b> - <a href="#video">영상</a> · <a href="#actor">배우</a> · <a href="#studio">제작사</a> · <a href="#tag">태그</a> · <a href="#collection">컬렉션</a>.</li><li><b>도구줄</b> - 정렬 · 방향, 보기 방식, 확대 슬라이더, 장르 칩, 페이지 단추. 카드와 함께 스크롤됩니다.</li><li><b>카드 격자</b> - 고르면 오른쪽에 상세 정보, 더블클릭 · <kbd>Enter</kbd> · <kbd>Space</kbd> 는 재생(영상 - <a href="#player">내장 플레이어</a>를 켰으면 프로그램 안에서) 또는 들어가기(<a href="#actor-drill">배우 출연작</a> · <a href="#studio-drill">제작사 영상 화면</a> · 태그 · 컬렉션).</li><li><b>상세 화면</b> - 고른 항목의 정보. <a href="#detail">영상 상세</a> 참고. 격자와 사이의 얇은 바를 누르면 접고 펼 수 있고, 설정에서 왼쪽 / 오른쪽 위치를 바꿀 수 있습니다.</li><li><b>아래 단추</b> - 재생, DB 에서 삭제 (파일은 지우지 않음), 탐색기에서 보기, DB 폴더 열기, DB 반영, 정보 txt 생성.</li></ol>
+<ol class="callouts"><li><b>폴더 · 새로고침</b> - [폴더 관리] 로 등록 폴더 추가 · 제거, [새로고침] <kbd>F5</kbd> 은 새 파일 찾기, [재 스캔] 은 저장된 영상에도 폴더 구조를 다시 적용해 빈 배우 · 제작사 · 발매일을 채웁니다.</li><li><b>[목록 관리 ▾] · [관리 도구 ▾] · 검색</b> - [목록 관리 ▾] 는 배우 / 제작사 / 태그 / 품번 관리 창, [관리 도구 ▾] 는 파일 관리 · 영상 검사 · 중복 파일 검사 · 플러그인을 엽니다. 검색 칸은 이름 · 품번 · 제목 · 배우 · 제작사 · 태그를 바로 찾습니다 (띄어 쓰면 모두 포함하는 것만).</li><li><b>설정 (톱니바퀴)</b> - <a href="#settings">설정 창</a>. 미리보기를 만드는 동안에는 톱니바퀴가 돌고, 오른쪽 클릭으로 만들기를 멈출 수 있습니다.</li><li><b>탭</b> - <a href="#home">홈</a> (프로그램을 켜면 늘 처음 화면) · <a href="#video">영상</a> · <a href="#actor">배우</a> · <a href="#studio">제작사</a> · <a href="#tag">태그</a> · <a href="#collection">컬렉션</a>.</li><li><b>도구줄</b> - 정렬 · 방향, 보기 방식, 확대 슬라이더, 장르 칩, 페이지 단추. 카드와 함께 스크롤됩니다.</li><li><b>카드 격자</b> - 고르면 오른쪽에 상세 정보, 더블클릭 · <kbd>Enter</kbd> · <kbd>Space</kbd> 는 재생(영상 - <a href="#player">내장 플레이어</a>를 켰으면 프로그램 안에서) 또는 들어가기(<a href="#actor-drill">배우 출연작</a> · <a href="#studio-drill">제작사 영상 화면</a> · 태그 · 컬렉션).</li><li><b>상세 화면</b> - 고른 항목의 정보. <a href="#detail">영상 상세</a> 참고. 격자와 사이의 얇은 바를 누르면 접고 펼 수 있고, 설정에서 왼쪽 / 오른쪽 위치를 바꿀 수 있습니다.</li><li><b>아래 단추</b> - 재생, DB 에서 삭제 (파일은 지우지 않음), 탐색기에서 보기, DB 폴더 열기, DB 반영, 정보 txt 생성.</li></ol>
 <h3>영상 카드</h3>
 <figure><svg viewBox="0 0 560 220" role="img" aria-label="영상 카드 각 부분" xmlns="http://www.w3.org/2000/svg" font-family="'Malgun Gothic','맑은 고딕',sans-serif">
 <g transform="translate(190,16) scale(1.45)">
@@ -504,6 +504,262 @@ figure.anim.paused figcaption::after{content:'  (멈춤 - 누르면 다시 재�
 <text x="120" y="204" font-size="11" fill="#10161A" text-anchor="middle" font-weight="bold">7</text>
 </svg><figcaption>영상 카드 각 부분</figcaption></figure>
 <ol class="callouts"><li><b>체크 칸</b> - 마우스를 올리면 나타남. 여러 영상을 체크해서 한 번에 삭제 · 미리보기 만들기 · 플러그인 실행 등을 합니다. <kbd>Ctrl</kbd> 을 누른 채 카드 아무 곳이나 누르면 체크가 바뀝니다 (배우 · 제작사 · 태그 · 컬렉션 카드, 제작사 [계층] 노드, 중복 파일 검사 카드도 같음). <kbd>Ctrl</kbd>+<kbd>A</kbd> (또는 빈 곳 오른쪽 클릭 [전체 체크]) 는 지금 페이지의 카드를 모두 체크합니다.</li><li><b>별점 리본</b> - 별점이 있는 영상만.</li><li><b>재생 시간</b></li><li><b>제목</b> (최대 3줄)</li><li><b>품번</b></li><li><b>해상도 · 등급</b> 표시 (예: 1080p | FHD)</li><li><b>태그 수 · 배우 수 · 물방울 · 재생 횟수</b> - 0 인 것은 생략. 태그 · 배우 숫자에 마우스를 올려 두면 태그 칩 / 출연 배우 카드가 팝업으로 나옵니다. 재생 횟수는 ▶ 원 아이콘 (<a href="#play-count">재생 기록</a>).</li></ol>
+</section><section id="home"><h2>홈</h2>
+<p>프로그램을 켜면 늘 처음에 나오는 화면입니다. 넷플릭스 첫 화면처럼 오늘 볼 만한 영상과 영상 줄을 한눈에 보여 줍니다.
+탭 줄 맨 왼쪽 <b>[홈]</b> 을 누르면 언제든 돌아오고, 홈에서 한 번 더 누르면 새로 고치고 맨 위로 갑니다. 보일 내용 · 모양은 <a href="#settings">설정</a> [홈] 탭에서 정합니다.</p>
+<figure><svg viewBox="0 0 900 600" role="img" aria-label="홈 화면 구성" xmlns="http://www.w3.org/2000/svg" font-family="'Malgun Gothic','맑은 고딕',sans-serif">
+<rect x="0" y="0" width="900" height="600" rx="6" fill="#202B33" stroke="#10161A" stroke-width="1.5"/>
+<path d="M0,26 L0,6 Q0,0 6,0 L894,0 Q900,0 900,6 L900,26 Z" fill="#182026"/>
+<text x="12" y="17" font-size="11" fill="#A7B6C2" text-anchor="start" font-weight="normal">RuliTissue v0.93</text>
+<text x="840" y="17" font-size="10" fill="#738694" text-anchor="middle" font-weight="normal">—</text>
+<text x="860" y="17" font-size="10" fill="#738694" text-anchor="middle" font-weight="normal">☐</text>
+<text x="880" y="17" font-size="10" fill="#738694" text-anchor="middle" font-weight="normal">✕</text>
+<rect x="12" y="36" width="64" height="20" rx="3" fill="#137CBD"/>
+<text x="44.0" y="49.96" font-size="11" fill="#F5F8FA" text-anchor="middle" font-weight="normal">폴더 관리</text>
+<rect x="82" y="36" width="80" height="20" rx="3" fill="#137CBD"/>
+<text x="122.0" y="49.96" font-size="11" fill="#F5F8FA" text-anchor="middle" font-weight="normal">새로고침 (F5)</text>
+<rect x="168" y="36" width="54" height="20" rx="3" fill="#137CBD"/>
+<text x="195.0" y="49.96" font-size="11" fill="#F5F8FA" text-anchor="middle" font-weight="normal">재 스캔</text>
+<rect x="228" y="36" width="74" height="20" rx="3" fill="#137CBD"/>
+<text x="265.0" y="49.96" font-size="11" fill="#F5F8FA" text-anchor="middle" font-weight="normal">목록 관리 ▾</text>
+<rect x="308" y="36" width="74" height="20" rx="3" fill="#137CBD"/>
+<text x="345.0" y="49.96" font-size="11" fill="#F5F8FA" text-anchor="middle" font-weight="normal">관리 도구 ▾</text>
+<circle cx="876" cy="46" r="9" fill="#394B59"/>
+<text x="876" y="50" font-size="11" fill="#F5F8FA" text-anchor="middle" font-weight="normal">⚙</text>
+<rect x="12" y="66" width="54" height="20" rx="3" fill="#137CBD"/>
+<text x="39.0" y="79.96" font-size="11" fill="#F5F8FA" text-anchor="middle" font-weight="normal">⌂ 홈</text>
+<rect x="70" y="66" width="54" height="20" rx="3" fill="#394B59"/>
+<text x="97.0" y="79.96" font-size="11" fill="#F5F8FA" text-anchor="middle" font-weight="normal">영상</text>
+<rect x="128" y="66" width="54" height="20" rx="3" fill="#394B59"/>
+<text x="155.0" y="79.96" font-size="11" fill="#F5F8FA" text-anchor="middle" font-weight="normal">배우</text>
+<rect x="186" y="66" width="54" height="20" rx="3" fill="#394B59"/>
+<text x="213.0" y="79.96" font-size="11" fill="#F5F8FA" text-anchor="middle" font-weight="normal">제작사</text>
+<rect x="244" y="66" width="54" height="20" rx="3" fill="#394B59"/>
+<text x="271.0" y="79.96" font-size="11" fill="#F5F8FA" text-anchor="middle" font-weight="normal">태그</text>
+<rect x="302" y="66" width="54" height="20" rx="3" fill="#394B59"/>
+<text x="329.0" y="79.96" font-size="11" fill="#F5F8FA" text-anchor="middle" font-weight="normal">컬렉션</text>
+<rect x="12" y="94" width="876" height="250" rx="2" fill="#4A5A6A"/>
+<rect x="500" y="94" width="388" height="250" rx="0" fill="#55667A" opacity="0.5"/>
+<rect x="12" y="190" width="876" height="154" rx="0" fill="#10161A" opacity="0.55"/>
+<circle cx="860" cy="116" r="13" fill="#10161A" stroke="#A7B6C2" stroke-width="1"/>
+<path d="M852,113 L856,113 L861,108 L861,124 L856,119 L852,119 Z" fill="#F5F8FA"/>
+<line x1="864" y1="112" x2="870" y2="120" stroke="#F5F8FA" stroke-width="1.6"/>
+<line x1="870" y1="112" x2="864" y2="120" stroke="#F5F8FA" stroke-width="1.6"/>
+<text x="28" y="204" font-size="11" fill="#48AFF0" text-anchor="start" font-weight="bold">오늘의 추천</text>
+<text x="28" y="228" font-size="18" fill="#F5F8FA" text-anchor="start" font-weight="bold">영상 제목이 여기에 큰 글자로 두 줄까지</text>
+<text x="28" y="250" font-size="11" fill="#F5F8FA" text-anchor="start" font-weight="bold">ABC-123  ·  STUDIO  ·  2024-05-01</text>
+<rect x="232" y="240" width="58" height="13" rx="1" fill="none" stroke="#F5F8FA" stroke-width="1"/>
+<text x="236" y="250" font-size="8" fill="#F5F8FA" text-anchor="start" font-weight="bold">1080p</text>
+<rect x="264" y="240" width="26" height="13" rx="0" fill="#F5F8FA"/>
+<text x="277" y="250" font-size="7" fill="#202B33" text-anchor="middle" font-weight="bold">FHD</text>
+<rect x="296" y="240" width="40" height="13" rx="0" fill="#A7B6C2"/>
+<text x="316" y="250" font-size="7" fill="#202B33" text-anchor="middle" font-weight="bold">검열됨</text>
+<text x="344" y="251" font-size="11" fill="#F2B824" text-anchor="start" font-weight="bold">★ 4.5</text>
+<text x="28" y="270" font-size="11" fill="#F5F8FA" text-anchor="start" font-weight="bold">배우 이름 하나</text>
+<text x="28" y="286" font-size="11" fill="#F5F8FA" text-anchor="start" font-weight="bold">배우 이름 둘</text>
+<text x="28" y="304" font-size="10" fill="#A7B6C2" text-anchor="start" font-weight="bold">최근에 추가했는데 아직 안 본 영상입니다.</text>
+<rect x="28" y="314" width="64" height="22" rx="3" fill="#137CBD"/>
+<text x="60.0" y="328.96" font-size="11" fill="#F5F8FA" text-anchor="middle" font-weight="normal">▶ 재생</text>
+<rect x="98" y="314" width="70" height="22" rx="3" fill="#394B59"/>
+<text x="133.0" y="328.96" font-size="11" fill="#F5F8FA" text-anchor="middle" font-weight="normal">영상 상세</text>
+<rect x="174" y="314" width="70" height="22" rx="3" fill="#394B59"/>
+<text x="209.0" y="328.96" font-size="11" fill="#F5F8FA" text-anchor="middle" font-weight="normal">다른 추천</text>
+<rect x="262" y="292" width="80" height="44" rx="2" fill="#FFFFFF"/>
+<text x="302" y="319" font-size="13" fill="#7A1E1E" text-anchor="middle" font-weight="bold">LOGO</text>
+<text x="14" y="368" font-size="12" fill="#F5F8FA" text-anchor="start" font-weight="bold">이어 보기</text>
+<text x="87" y="368" font-size="9" fill="#738694" text-anchor="start" font-weight="normal">보던 곳부터 · 8편</text>
+<rect x="840" y="356" width="20" height="18" rx="3" fill="#394B59"/>
+<text x="850.0" y="368.96" font-size="11" fill="#F5F8FA" text-anchor="middle" font-weight="normal">‹</text>
+<rect x="864" y="356" width="20" height="18" rx="3" fill="#394B59"/>
+<text x="874.0" y="368.96" font-size="11" fill="#F5F8FA" text-anchor="middle" font-weight="normal">›</text>
+<rect x="14" y="376" width="66" height="88" rx="3" fill="#3B5163"/>
+<g opacity="0.3">
+<circle cx="47" cy="416" r="9" fill="none" stroke="#F5F8FA" stroke-width="1.5"/>
+<path d="M44.3,411.95 L51.5,416 L44.3,420.05 Z" fill="#F5F8FA"/>
+</g>
+<rect x="14" y="460" width="66" height="4" rx="0" fill="#3A3D44"/>
+<rect x="14" y="460" width="20" height="4" rx="0" fill="#E5484D"/>
+<rect x="88" y="376" width="66" height="88" rx="3" fill="#4A3F5C"/>
+<g opacity="0.3">
+<circle cx="121" cy="416" r="9" fill="none" stroke="#F5F8FA" stroke-width="1.5"/>
+<path d="M118.3,411.95 L125.5,416 L118.3,420.05 Z" fill="#F5F8FA"/>
+</g>
+<rect x="88" y="460" width="66" height="4" rx="0" fill="#3A3D44"/>
+<rect x="88" y="460" width="24" height="4" rx="0" fill="#E5484D"/>
+<rect x="93" y="446" width="32" height="13" rx="3" fill="#000000" opacity="0.65"/>
+<text x="109" y="456" font-size="8" fill="#F2B824" text-anchor="middle" font-weight="bold">★ 4.5</text>
+<rect x="162" y="376" width="66" height="88" rx="3" fill="#3F5A4B"/>
+<g opacity="0.3">
+<circle cx="195" cy="416" r="9" fill="none" stroke="#F5F8FA" stroke-width="1.5"/>
+<path d="M192.3,411.95 L199.5,416 L192.3,420.05 Z" fill="#F5F8FA"/>
+</g>
+<rect x="162" y="460" width="66" height="4" rx="0" fill="#3A3D44"/>
+<rect x="162" y="460" width="28" height="4" rx="0" fill="#E5484D"/>
+<rect x="236" y="376" width="66" height="88" rx="3" fill="#5C4A3B"/>
+<g opacity="0.3">
+<circle cx="269" cy="416" r="9" fill="none" stroke="#F5F8FA" stroke-width="1.5"/>
+<path d="M266.3,411.95 L273.5,416 L266.3,420.05 Z" fill="#F5F8FA"/>
+</g>
+<rect x="236" y="460" width="66" height="4" rx="0" fill="#3A3D44"/>
+<rect x="236" y="460" width="32" height="4" rx="0" fill="#E5484D"/>
+<rect x="310" y="376" width="66" height="88" rx="3" fill="#3B4E5C"/>
+<g opacity="0.3">
+<circle cx="343" cy="416" r="9" fill="none" stroke="#F5F8FA" stroke-width="1.5"/>
+<path d="M340.3,411.95 L347.5,416 L340.3,420.05 Z" fill="#F5F8FA"/>
+</g>
+<rect x="310" y="460" width="66" height="4" rx="0" fill="#3A3D44"/>
+<rect x="310" y="460" width="36" height="4" rx="0" fill="#E5484D"/>
+<rect x="315" y="446" width="32" height="13" rx="3" fill="#000000" opacity="0.65"/>
+<text x="331" y="456" font-size="8" fill="#F2B824" text-anchor="middle" font-weight="bold">★ 4.5</text>
+<rect x="384" y="376" width="66" height="88" rx="3" fill="#55435A"/>
+<g opacity="0.3">
+<circle cx="417" cy="416" r="9" fill="none" stroke="#F5F8FA" stroke-width="1.5"/>
+<path d="M414.3,411.95 L421.5,416 L414.3,420.05 Z" fill="#F5F8FA"/>
+</g>
+<rect x="384" y="460" width="66" height="4" rx="0" fill="#3A3D44"/>
+<rect x="384" y="460" width="40" height="4" rx="0" fill="#E5484D"/>
+<rect x="458" y="376" width="66" height="88" rx="3" fill="#3F4F5A"/>
+<g opacity="0.3">
+<circle cx="491" cy="416" r="9" fill="none" stroke="#F5F8FA" stroke-width="1.5"/>
+<path d="M488.3,411.95 L495.5,416 L488.3,420.05 Z" fill="#F5F8FA"/>
+</g>
+<rect x="458" y="460" width="66" height="4" rx="0" fill="#3A3D44"/>
+<rect x="458" y="460" width="44" height="4" rx="0" fill="#E5484D"/>
+<rect x="463" y="446" width="32" height="13" rx="3" fill="#000000" opacity="0.65"/>
+<text x="479" y="456" font-size="8" fill="#F2B824" text-anchor="middle" font-weight="bold">★ 4.5</text>
+<rect x="532" y="376" width="66" height="88" rx="3" fill="#4F5A3F"/>
+<g opacity="0.3">
+<circle cx="565" cy="416" r="9" fill="none" stroke="#F5F8FA" stroke-width="1.5"/>
+<path d="M562.3,411.95 L569.5,416 L562.3,420.05 Z" fill="#F5F8FA"/>
+</g>
+<rect x="532" y="460" width="66" height="4" rx="0" fill="#3A3D44"/>
+<rect x="532" y="460" width="48" height="4" rx="0" fill="#E5484D"/>
+<rect x="606" y="376" width="66" height="88" rx="3" fill="#5A4F3F"/>
+<g opacity="0.3">
+<circle cx="639" cy="416" r="9" fill="none" stroke="#F5F8FA" stroke-width="1.5"/>
+<path d="M636.3,411.95 L643.5,416 L636.3,420.05 Z" fill="#F5F8FA"/>
+</g>
+<rect x="606" y="460" width="66" height="4" rx="0" fill="#3A3D44"/>
+<rect x="606" y="460" width="52" height="4" rx="0" fill="#E5484D"/>
+<rect x="680" y="376" width="66" height="88" rx="3" fill="#3F475A"/>
+<g opacity="0.3">
+<circle cx="713" cy="416" r="9" fill="none" stroke="#F5F8FA" stroke-width="1.5"/>
+<path d="M710.3,411.95 L717.5,416 L710.3,420.05 Z" fill="#F5F8FA"/>
+</g>
+<rect x="680" y="460" width="66" height="4" rx="0" fill="#3A3D44"/>
+<rect x="680" y="460" width="56" height="4" rx="0" fill="#E5484D"/>
+<rect x="754" y="376" width="66" height="88" rx="3" fill="#3B5163"/>
+<g opacity="0.3">
+<circle cx="787" cy="416" r="9" fill="none" stroke="#F5F8FA" stroke-width="1.5"/>
+<path d="M784.3,411.95 L791.5,416 L784.3,420.05 Z" fill="#F5F8FA"/>
+</g>
+<rect x="754" y="460" width="66" height="4" rx="0" fill="#3A3D44"/>
+<rect x="754" y="460" width="60" height="4" rx="0" fill="#E5484D"/>
+<text x="14" y="480" font-size="12" fill="#F5F8FA" text-anchor="start" font-weight="bold">최근 추가</text>
+<text x="87" y="480" font-size="9" fill="#738694" text-anchor="start" font-weight="normal">파일 날짜가 최근인 영상 · 24편</text>
+<rect x="840" y="468" width="20" height="18" rx="3" fill="#394B59"/>
+<text x="850.0" y="480.96" font-size="11" fill="#F5F8FA" text-anchor="middle" font-weight="normal">‹</text>
+<rect x="864" y="468" width="20" height="18" rx="3" fill="#394B59"/>
+<text x="874.0" y="480.96" font-size="11" fill="#F5F8FA" text-anchor="middle" font-weight="normal">›</text>
+<rect x="14" y="488" width="66" height="88" rx="3" fill="#5C4A3B"/>
+<g opacity="0.3">
+<circle cx="47" cy="528" r="9" fill="none" stroke="#F5F8FA" stroke-width="1.5"/>
+<path d="M44.3,523.95 L51.5,528 L44.3,532.05 Z" fill="#F5F8FA"/>
+</g>
+<rect x="19" y="493" width="30" height="13" rx="3" fill="#137CBD"/>
+<text x="34" y="503" font-size="8" fill="#F5F8FA" text-anchor="middle" font-weight="bold">NEW</text>
+<rect x="88" y="488" width="66" height="88" rx="3" fill="#3B4E5C"/>
+<g opacity="0.3">
+<circle cx="121" cy="528" r="9" fill="none" stroke="#F5F8FA" stroke-width="1.5"/>
+<path d="M118.3,523.95 L125.5,528 L118.3,532.05 Z" fill="#F5F8FA"/>
+</g>
+<rect x="93" y="493" width="30" height="13" rx="3" fill="#137CBD"/>
+<text x="108" y="503" font-size="8" fill="#F5F8FA" text-anchor="middle" font-weight="bold">NEW</text>
+<rect x="93" y="562" width="32" height="13" rx="3" fill="#000000" opacity="0.65"/>
+<text x="109" y="572" font-size="8" fill="#F2B824" text-anchor="middle" font-weight="bold">★ 4.5</text>
+<rect x="162" y="488" width="66" height="88" rx="3" fill="#55435A"/>
+<g opacity="0.3">
+<circle cx="195" cy="528" r="9" fill="none" stroke="#F5F8FA" stroke-width="1.5"/>
+<path d="M192.3,523.95 L199.5,528 L192.3,532.05 Z" fill="#F5F8FA"/>
+</g>
+<rect x="167" y="493" width="30" height="13" rx="3" fill="#137CBD"/>
+<text x="182" y="503" font-size="8" fill="#F5F8FA" text-anchor="middle" font-weight="bold">NEW</text>
+<rect x="236" y="488" width="66" height="88" rx="3" fill="#3F4F5A"/>
+<g opacity="0.3">
+<circle cx="269" cy="528" r="9" fill="none" stroke="#F5F8FA" stroke-width="1.5"/>
+<path d="M266.3,523.95 L273.5,528 L266.3,532.05 Z" fill="#F5F8FA"/>
+</g>
+<rect x="310" y="488" width="66" height="88" rx="3" fill="#4F5A3F"/>
+<g opacity="0.3">
+<circle cx="343" cy="528" r="9" fill="none" stroke="#F5F8FA" stroke-width="1.5"/>
+<path d="M340.3,523.95 L347.5,528 L340.3,532.05 Z" fill="#F5F8FA"/>
+</g>
+<rect x="315" y="562" width="32" height="13" rx="3" fill="#000000" opacity="0.65"/>
+<text x="331" y="572" font-size="8" fill="#F2B824" text-anchor="middle" font-weight="bold">★ 4.5</text>
+<rect x="384" y="488" width="66" height="88" rx="3" fill="#5A4F3F"/>
+<g opacity="0.3">
+<circle cx="417" cy="528" r="9" fill="none" stroke="#F5F8FA" stroke-width="1.5"/>
+<path d="M414.3,523.95 L421.5,528 L414.3,532.05 Z" fill="#F5F8FA"/>
+</g>
+<rect x="458" y="488" width="66" height="88" rx="3" fill="#3F475A"/>
+<g opacity="0.3">
+<circle cx="491" cy="528" r="9" fill="none" stroke="#F5F8FA" stroke-width="1.5"/>
+<path d="M488.3,523.95 L495.5,528 L488.3,532.05 Z" fill="#F5F8FA"/>
+</g>
+<rect x="463" y="562" width="32" height="13" rx="3" fill="#000000" opacity="0.65"/>
+<text x="479" y="572" font-size="8" fill="#F2B824" text-anchor="middle" font-weight="bold">★ 4.5</text>
+<rect x="532" y="488" width="66" height="88" rx="3" fill="#3B5163"/>
+<g opacity="0.3">
+<circle cx="565" cy="528" r="9" fill="none" stroke="#F5F8FA" stroke-width="1.5"/>
+<path d="M562.3,523.95 L569.5,528 L562.3,532.05 Z" fill="#F5F8FA"/>
+</g>
+<rect x="606" y="488" width="66" height="88" rx="3" fill="#4A3F5C"/>
+<g opacity="0.3">
+<circle cx="639" cy="528" r="9" fill="none" stroke="#F5F8FA" stroke-width="1.5"/>
+<path d="M636.3,523.95 L643.5,528 L636.3,532.05 Z" fill="#F5F8FA"/>
+</g>
+<rect x="680" y="488" width="66" height="88" rx="3" fill="#3F5A4B"/>
+<g opacity="0.3">
+<circle cx="713" cy="528" r="9" fill="none" stroke="#F5F8FA" stroke-width="1.5"/>
+<path d="M710.3,523.95 L717.5,528 L710.3,532.05 Z" fill="#F5F8FA"/>
+</g>
+<rect x="754" y="488" width="66" height="88" rx="3" fill="#5C4A3B"/>
+<g opacity="0.3">
+<circle cx="787" cy="528" r="9" fill="none" stroke="#F5F8FA" stroke-width="1.5"/>
+<path d="M784.3,523.95 L791.5,528 L784.3,532.05 Z" fill="#F5F8FA"/>
+</g>
+<rect x="381" y="352" width="220" height="170" rx="3" fill="#202B33" stroke="#5A5E66" stroke-width="1"/>
+<rect x="382" y="353" width="218" height="122" rx="2" fill="#3B5163"/>
+<g opacity="0.45">
+<circle cx="491" cy="414" r="14" fill="none" stroke="#F5F8FA" stroke-width="2.0"/>
+<path d="M486.8,407.7 L498.0,414 L486.8,420.3 Z" fill="#F5F8FA"/>
+</g>
+<path d="M382,353 L414,353 L382,385 Z" fill="#A82A2A"/>
+<text x="391" y="371" font-size="9" fill="#F5F8FA" text-anchor="start" font-weight="normal">★</text>
+<circle cx="583" cy="370" r="9" fill="#10161A" stroke="#A7B6C2" stroke-width="1"/>
+<text x="388" y="492" font-size="10" fill="#F5F8FA" text-anchor="start" font-weight="bold">ABC-123</text>
+<text x="388" y="508" font-size="9" fill="#A7B6C2" text-anchor="start" font-weight="normal">영상 제목 …</text>
+<circle cx="12" cy="66" r="10" fill="#F29D49" stroke="#10161A" stroke-width="1.5"/>
+<text x="12" y="70" font-size="11" fill="#10161A" text-anchor="middle" font-weight="bold">1</text>
+<circle cx="14" cy="200" r="10" fill="#F29D49" stroke="#10161A" stroke-width="1.5"/>
+<text x="14" y="204" font-size="11" fill="#10161A" text-anchor="middle" font-weight="bold">2</text>
+<circle cx="220" cy="246" r="10" fill="#F29D49" stroke="#10161A" stroke-width="1.5"/>
+<text x="220" y="250" font-size="11" fill="#10161A" text-anchor="middle" font-weight="bold">3</text>
+<circle cx="256" cy="296" r="10" fill="#F29D49" stroke="#10161A" stroke-width="1.5"/>
+<text x="256" y="300" font-size="11" fill="#10161A" text-anchor="middle" font-weight="bold">4</text>
+<circle cx="878" cy="104" r="10" fill="#F29D49" stroke="#10161A" stroke-width="1.5"/>
+<text x="878" y="108" font-size="11" fill="#10161A" text-anchor="middle" font-weight="bold">5</text>
+<circle cx="826" cy="366" r="10" fill="#F29D49" stroke="#10161A" stroke-width="1.5"/>
+<text x="826" y="370" font-size="11" fill="#10161A" text-anchor="middle" font-weight="bold">6</text>
+<circle cx="47" cy="385" r="10" fill="#F29D49" stroke="#10161A" stroke-width="1.5"/>
+<text x="47" y="389" font-size="11" fill="#10161A" text-anchor="middle" font-weight="bold">7</text>
+<circle cx="381" cy="352" r="10" fill="#F29D49" stroke="#10161A" stroke-width="1.5"/>
+<text x="381" y="356" font-size="11" fill="#10161A" text-anchor="middle" font-weight="bold">8</text>
+</svg><figcaption>홈 화면 (큰 이미지 배너 · 설명 겹쳐 표시 · 패키지 모양 카드 줄)</figcaption></figure>
+<ol class="callouts"><li><b>[홈] 탭</b> - 다른 탭을 누르면 홈을 닫고 그 탭으로 갑니다.</li><li><b>오늘의 추천 배너</b> - 아직 안 본 영상 중 즐겨찾기 배우 · 제작사 · 태그가 있는 영상 → 없으면 최근 30일 안에 추가된 안 본 영상 → 안 본 영상 → 전체 순서로 후보를 정하고, 프로그램을 켤 때마다 그중 한 편을 무작위로 고릅니다 (켜 있는 동안은 그대로). 제목 · 품번 · 제작사 · 발매일 · 배우(한 명에 한 줄, 이 영상에서 쓴 이름) · 고른 이유를 보여 줍니다.</li><li><b>해상도 · 검열 · 별점</b> - 발매일 오른쪽에 영상 카드와 같은 해상도 마크와 검열 정보, 그 오른쪽에 별점.</li><li><b>[▶ 재생] [영상 상세] [다른 추천] · 제작사 이미지</b> - [영상 상세] 는 영상 탭에서 그 영상을 고르고, [다른 추천] 은 다른 영상으로 바꿉니다. 버튼 오른쪽에 레이블(없으면 제작사) 이미지가 나옵니다. 어두운 로고는 흰 그림자로 구분됩니다.</li><li><b>미리보기 · 뮤트 버튼</b> - 그 영상에 <a href="#preview">미리보기 영상</a>이 있으면 배너 이미지 자리에서 반복 재생합니다. 오른쪽 위 스피커 버튼으로 소리를 켜고 끕니다 (다음에도 기억).</li><li><b>카드 줄</b> - 이어 보기(빨간 진행 막대) · 최근 추가(7일 안이면 NEW) · 즐겨찾기 배우 신작 · 다시 보기 좋은 영상 · 오랫동안 안 본 영상 · 자주 본 영상 · 즐겨찾기 태그 / 컬렉션 · 랜덤 추천. ‹ › 버튼 · <kbd>Shift</kbd> + 휠로 줄을 부드럽게 넘깁니다.</li><li><b>패키지 카드</b> - 세로 커버만 보이는 카드. 별점이 있으면 커버 왼쪽 아래에 ★ 점수가 붙습니다. 카드를 고르면 파란 테두리, 더블클릭 · <kbd>Enter</kbd> 는 재생, 오른쪽 클릭은 메뉴입니다.</li><li><b>팝업 카드</b> - 패키지 카드에 마우스를 잠깐 올리면 카드 자리에서 커지며 영상 탭 [격자] 카드 모양의 팝업이 나옵니다. 미리보기가 있으면 바로 재생되고(오른쪽 위 뮤트 버튼은 배너와 따로), 분할 영상은 커버 위 파트 칸으로 파트를 고릅니다. 아래 태그 · 배우 수에 마우스를 올리면 태그 칩 · 출연 배우 카드가 나옵니다.</li></ol>
+<p>맨 아래 <b>한눈에 보기</b> 에는 전체 영상 · 안 본 영상 · 이번 달 본 영상 · 남은 저장 공간이 나옵니다.</p>
+<ul><li>카드 줄 모양은 <b>패키지 (세로)</b> 와 <b>가로 카드</b>(커버 + 품번 · 배우 · 별점 줄) 중에서, 배너 모양은 <b>큰 이미지</b> 와 <b>기본</b>(왼쪽 글자 · 오른쪽 커버) 중에서 고릅니다. 큰 이미지 모양은 설명을 이미지 위에 겹쳐 표시할 수 있습니다.</li><li>내장 플레이어로 재생하고 [◀ 목록] · <kbd>Esc</kbd> 로 닫으면 홈으로 돌아옵니다.</li><li><kbd>F5</kbd> = 홈 새로 고침, ← → ↑ ↓ = 카드 옮기기, 휠 = 위아래 스크롤.</li></ul>
+<p class="tip"><b>팁</b> 이미지를 읽는 동안에는 카드 자리에 점 세 개가 물결치듯 깜빡입니다 (영상 탭 · 컬렉션도 같음).</p>
 </section><section id="video"><h2>영상 탭</h2>
 <p>등록된 모든 영상을 카드로 봅니다. 위 도구줄에서 정렬(이름 · 제목 · 크기 · 수정일 · 별점 · 발매일 · 배우 · 제작사 · 품번 · 재생 시간 · 해상도 · 재생 횟수 · 최근 재생 등)과 방향 [▲▼] 을 고릅니다.</p>
 <h3>보기 방식</h3>
@@ -2735,8 +2991,8 @@ figure.anim.paused figcaption::after{content:'  (멈춤 - 누르면 다시 재�
 <p class="note"><b>주의</b> 플러그인은 일반 프로그램처럼 이 PC 에서 그대로 실행됩니다. 믿을 수 있는 곳에서 받은 플러그인만 넣으세요.</p>
 <p class="note"><b>주의</b> python 플러그인은 python 이 설치되어 있고 PATH 에 등록되어 있어야 합니다. Microsoft Store 의 python 바로 가기만 있으면 실행되지 않습니다 (실행 창 기록에 이유가 나옴).</p>
 </section><section id="settings"><h2>설정</h2>
-<p>오른쪽 위 톱니바퀴. 탭 여섯 개로 나뉩니다.</p>
-<ul><li><b>표시</b> - 카드에 해상도 · 재생 시간 표시, SFW(배우 · 영상 이미지를 모자이크로), 분할 영상 합쳐서 보기, 별점 단위(1점 / 0.5점).</li><li><b>상세 화면</b> - 상세 화면 위치(왼쪽 / 오른쪽), 영상 상세 맨 아래 띠(출연 배우 카드 / 스크린샷), 스크린샷 가로 배치 수.</li><li><b>플레이어</b> - 내장 플레이어 사용, 바로 재생 · 이어서 재생 · 하드웨어 디코딩 · 자막 · 이동 초 · 끝나면 · 전체 화면 컨트롤 (<a href="#player">내장 플레이어</a> 장).</li><li><b>테마</b> - 색상표(Stash · Dark · Midnight). 미리보기로 확인하고, 다시 시작하면 적용됩니다.</li><li><b>DB 관리</b> - DB 삭제(영상 / 배우 / 제작사 / 태그), 텍스트 내보내기 · 일괄 등록, 미리보기 영상 품질(기본 / 간소화 · 소리 포함) · 일괄 만들기 · 재생성 · 모두 삭제.</li><li><b>플러그인</b> - 플러그인 목록 · 켜고 끄기 · 폴더 열기 (<a href="#plugin">플러그인</a> 장).</li></ul>
+<p>오른쪽 위 톱니바퀴. 탭 일곱 개로 나뉘고, 열 때마다 첫 탭 [홈] 이 나옵니다.</p>
+<ul><li><b>홈</b> - <a href="#home">홈</a> 화면에 보일 것: 오늘의 추천 배너 · 한눈에 보기 켜고 끄기, 배너 모양(큰 이미지 / 기본) · 미리보기 영상 재생 · 설명을 이미지 위에 겹쳐 표시, 카드 줄 모양(패키지 / 가로 카드), 카드 줄 목록(체크 = 보이기, [위로] [아래로] = 순서), 줄마다 카드 수. [기본값] = 큰 이미지 · 패키지 · 모두 켬 · 카드 30개.</li><li><b>표시</b> - 카드에 해상도 · 재생 시간 표시, SFW(배우 · 영상 이미지를 모자이크로), 분할 영상 합쳐서 보기, 별점 단위(1점 / 0.5점).</li><li><b>상세 화면</b> - 상세 화면 위치(왼쪽 / 오른쪽), 영상 상세 맨 아래 띠(출연 배우 카드 / 스크린샷), 스크린샷 가로 배치 수.</li><li><b>플레이어</b> - 내장 플레이어 사용, 바로 재생 · 이어서 재생 · 하드웨어 디코딩 · 자막 · 이동 초 · 끝나면 · 전체 화면 컨트롤 (<a href="#player">내장 플레이어</a> 장).</li><li><b>테마</b> - 색상표(Stash · Dark · Midnight). 미리보기로 확인하고, 다시 시작하면 적용됩니다.</li><li><b>DB 관리</b> - DB 삭제(영상 / 배우 / 제작사 / 태그), 텍스트 내보내기 · 일괄 등록, 미리보기 영상 품질(기본 / 간소화 · 소리 포함) · 일괄 만들기 · 재생성 · 모두 삭제.</li><li><b>플러그인</b> - 플러그인 목록 · 켜고 끄기 · 폴더 열기 (<a href="#plugin">플러그인</a> 장).</li></ul>
 </section><section id="data"><h2>데이터와 백업</h2>
 <ul><li>DB 는 실행 파일 폴더의 <code>library.vmdb</code>(정보)와 <code>images.vmdb</code>(배우 사진 · 제작사 이미지) 두 파일입니다. 두 파일만 옮기면 다른 PC 에서도 그대로 쓸 수 있습니다. 아래 [DB 폴더 열기] 로 폴더를 엽니다.</li><li>실행 중에는 작업용 사본에 저장하고, <b>[DB 반영]</b> 이나 종료할 때 원본에 반영합니다.</li><li>프로그램을 켤 때마다 DB 폴더의 <code>backup</code> 에 자동 백업합니다 (파일마다 최근 10개). 되돌리려면 프로그램을 끄고 백업 파일을 원래 이름으로 바꿔 덮어씁니다.</li><li>프로그램 버전이 바뀌어 DB 형식을 고칠 때는 <code>DbBackup</code> 폴더에 원본을 먼저 백업합니다.</li><li>이동식 디스크 영상의 커버는 캐시에 보관해서 디스크를 빼도 카드 이미지가 보입니다.</li></ul>
 </section><section id="keys"><h2>단축키</h2>

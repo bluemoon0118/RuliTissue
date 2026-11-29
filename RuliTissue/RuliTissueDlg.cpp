@@ -27,6 +27,7 @@
 
 #include <uxtheme.h>
 #include <shlwapi.h>
+#include <random>   // 홈 [랜덤 추천]
 #pragma comment(lib, "uxtheme.lib")
 #pragma comment(lib, "shlwapi.lib")   // AssocQueryString (F1 설명서를 기본 브라우저로)
 #pragma comment(lib, "gdiplus.lib")
@@ -35,6 +36,52 @@
 #ifdef _DEBUG
 #define new DEBUG_NEW
 #endif
+
+// 홈 탭 도우미
+namespace
+{
+	CString HomeBytesText(ULONGLONG b)
+	{
+		const wchar_t* units[] = { L"B", L"KB", L"MB", L"GB", L"TB" };
+		double v = static_cast<double>(b);
+		int u = 0;
+		while (v >= 1024.0 && u < 4)
+		{
+			v /= 1024.0;
+			++u;
+		}
+		CString s;
+		if (u == 0)
+			s.Format(L"%llu B", b);
+		else
+			s.Format(L"%.1f %s", v, units[u]);
+		return s;
+	}
+
+	std::vector<CString> HomeSplitNames(const CString& s)
+	{
+		std::vector<CString> out;
+		int pos = 0;
+		for (;;)
+		{
+			CString t = s.Tokenize(L",", pos);
+			if (pos < 0)
+				break;
+			t.Trim();
+			if (!t.IsEmpty())
+				out.push_back(t);
+		}
+		return out;
+	}
+
+	void HomeSelectInExplorer(HWND owner, const CString& path)
+	{
+		CString arg;
+		arg.Format(L"/select,\"%s\"", static_cast<LPCWSTR>(path));
+		::ShellExecuteW(owner, L"open", L"explorer.exe", arg, nullptr, SW_SHOWNORMAL);
+	}
+}
+
 
 namespace
 {
@@ -794,6 +841,7 @@ BEGIN_MESSAGE_MAP(CRuliTissueDlg, CDialogEx)
 	ON_NOTIFY(LVN_KEYDOWN, IDC_LIST_CATEGORY, &CRuliTissueDlg::OnLvnCatKeyDown)
 
 	ON_CONTROL_RANGE(BN_CLICKED, IDC_RADIO_VIDEO, IDC_RADIO_COLLECTION, &CRuliTissueDlg::OnModeChanged)
+	ON_BN_CLICKED(IDC_BTN_HOME, &CRuliTissueDlg::OnBnClickedHome)
 	ON_COMMAND(ID_COL_NEW, &CRuliTissueDlg::OnNewCollection)
 	ON_COMMAND(ID_COL_ADD_NEW, &CRuliTissueDlg::OnCollectionAddNew)
 	ON_COMMAND(ID_COL_REMOVE, &CRuliTissueDlg::OnCollectionRemove)
@@ -1311,10 +1359,8 @@ BOOL CRuliTissueDlg::OnInitDialog()
 	}
 	CDarkDialogTheme::ThemeChild(m_listCat.GetSafeHwnd());     // 어두운 선택 표시 · 스크롤바
 
-	// 보기 모드 복원
-	m_mode = AfxGetApp()->GetProfileInt(L"Settings", L"ViewMode", MODE_VIDEO);
-	if (m_mode < MODE_VIDEO || m_mode >= MODE_COUNT)
-		m_mode = MODE_VIDEO;
+	// 시작은 늘 홈 (아래 ShowHome) - 홈 뒤의 탭은 영상 탭 (예전의 마지막 탭 복원 Settings\ViewMode 는 없앰)
+	m_mode = MODE_VIDEO;
 	ApplyTabPageSize();
 	UpdateModeButtons();
 	UpdateCategoryHeader();
@@ -1814,6 +1860,7 @@ BOOL CRuliTissueDlg::OnInitDialog()
 		m_castPopup.CreatePopup(this);
 		// [패키지] 카드 마우스 오버: [격자] 영상 카드 팝업 (패키지 카드 가운데에 겹쳐서)
 		m_pkgPopup.CreatePopup(this);
+		m_pkgPopup.ModifyStyle(0, WS_CLIPCHILDREN);   // 다시 그려도(0.25초마다) 미리보기(자식 창) 위는 덮지 않음 - 재생 중 깜빡임 방지
 		m_pkgPopup.m_back = kBackColor;
 		m_pkgPopup.m_fadeMs = 160;   // 부드럽게 나타남
 		m_pkgPopup.m_interactive = true;   // 마우스를 받음: 클릭 = 고르기(분할 영상은 파트), 더블클릭 = 재생, 오른쪽 클릭 = 메뉴, 휠 = 격자 스크롤
@@ -2358,7 +2405,155 @@ BOOL CRuliTissueDlg::OnInitDialog()
 	else if (IsCategoryListMode())
 		ShowNamedInfo(-1);
 
+	// 홈 화면 (맨 왼쪽 [홈] 버튼) - 스크롤바보다 먼저 만듦 (CreateScrollBars 가 직접 그린 스크롤바를 겹쳐 놓음)
+	if (m_homeView.Create(this, IDC_HOME_VIEW))
+	{
+		m_homeView.m_onDrawCover = [this](CDC* dc, int item, const CRect& rc, int mode)
+		{
+			bool loading = false;
+			const bool oldPortrait = m_coverPortrait;
+			m_coverFill = (mode == CHomeView::COVER_FILL);           // 큰 이미지 배너: 폭 가득 (넘치는 위아래는 자름)
+			m_coverPortrait = (mode == CHomeView::COVER_PORTRAIT);   // 패키지 모양 카드: 세로 커버 (영상 [패키지] 보기와 같음)
+			CBitmap* bmp = GetVideoCover(item, rc.Width(), rc.Height(), &loading);
+			m_coverFill = false;
+			m_coverPortrait = oldPortrait;
+			if (bmp)
+			{
+				CDC mem;
+				mem.CreateCompatibleDC(dc);
+				CBitmap* old = mem.SelectObject(bmp);
+				dc->BitBlt(rc.left, rc.top, rc.Width(), rc.Height(), &mem, 0, 0, SRCCOPY);
+				mem.SelectObject(old);
+			}
+			else
+			{
+				dc->FillSolidRect(rc, kThumbBackColor);   // 읽는 중 (점 세 개 물결) · 커버 없음
+				if (loading)
+				{
+					VectorIcon::LoadingDots(dc, rc, RGB(0xA8, 0xB4, 0xBC));
+					NoteCoverLoading(item);
+				}
+				else
+					VectorIcon::Movie(dc, rc, TCOL(TC_SUB), 0.4);
+			}
+		};
+		m_homeView.m_onPlay = [this](int item) { PlayFromHome(item); };
+		m_homeView.m_onDetail = [this](int item)
+		{
+			if (item >= 0 && item < static_cast<int>(m_lib.items.size()))
+				GoToVideoPath(m_lib.items[item].path);
+		};
+		m_homeView.m_onNextHero = [this]()
+		{
+			PickHomeHero(true);
+			m_homeView.SetHero(MakeHomeHero(m_homeHero));
+			m_homeView.SetHeroPreview(HomeHeroPreviewFile());
+		};
+		m_homeView.m_onContext = [this](int item, CPoint pt) { HomeContextMenu(item, pt); };
+		m_homeView.m_onRefresh = [this]() { BuildHomeData(false); };
+		m_homeView.m_onResMark = [this](int item, CString& res, CString& grade) -> bool
+		{
+			// 배너 발매일 오른쪽 해상도 마크: 영상 카드와 같은 값 (설정에서 해상도 표시를 끄면 없음, 읽는 중이면 다 읽은 뒤 OnCardMediaReady 가 다시 그림)
+			if (!m_showCardMedia || item < 0 || item >= static_cast<int>(m_lib.items.size()))
+				return false;
+			const CMediaInfoLabel::Info* mi = CardMediaInfo(m_lib.items[item].path);
+			if (!mi || !mi->ok)
+				return false;
+			grade = CMediaInfoLabel::GradeText(mi->width, mi->height, &res);
+			return !grade.IsEmpty();
+		};
+		m_homeView.m_onCensorMark = [this](int item, CString& name, COLORREF& color) -> bool
+		{
+			// 배너 해상도 마크 오른쪽 검열 정보: 영상 카드와 같은 이름(설정 창의 검열 정보 언어) · 색, 해당없음이면 없음
+			if (item < 0 || item >= static_cast<int>(m_lib.items.size()))
+				return false;
+			const VideoItem& v = m_lib.items[item];
+			if (v.pending || v.censor <= 0)
+				return false;
+			name = CVideoLibrary::CensorName(v.censor);
+			color = CensorColor(v.censor);
+			return !name.IsEmpty() && color != CLR_DEFAULT;
+		};
+		m_homeView.m_onStudioLogo = [this](int item) -> Gdiplus::Bitmap*
+		{
+			// 배너 버튼 오른쪽: 레이블 이미지 (없으면 제작사 이미지) - 영상 카드 커버 위 표시와 같은 순서
+			if (item < 0 || item >= static_cast<int>(m_lib.items.size()))
+				return nullptr;
+			const VideoItem& v = m_lib.items[item];
+			CString label = v.label, studio = v.studio;
+			label.Trim();
+			studio.Trim();
+			Gdiplus::Bitmap* logo = label.IsEmpty() ? nullptr : GetStudioLogo(m_lib.LabelImage(label));
+			if (!logo && !studio.IsEmpty())
+			{
+				const int n = m_lib.FindNamed(LIST_STUDIO, studio);
+				logo = (n >= 0) ? GetStudioLogo(m_lib.studios[n].image) : nullptr;
+			}
+			return logo;
+		};
+		// 패키지 모양 팝업 카드: 영상 [패키지] 팝업과 같은 [격자] 영상 카드 - 폭 1.6배 (지금 영상 탭 확대 단계의 [격자] 카드 폭 × 1.6, 커버 16:9 도 같이, 글자 크기 · 줄 수는 그대로)
+		m_homeView.m_onPopupMetrics = [this](CSize& size, int& coverH) -> bool
+		{
+			if (m_vcardW <= 0 || m_vcardH <= 0)
+				return false;
+			const int w = m_vcardW * 8 / 5;   // 1.6배 (예전 2배에서 20% 줄임)
+			coverH = w * 9 / 16;
+			size = CSize(w, m_vcardH - m_vcardImgH + coverH);   // 글자 영역 높이는 [격자] 카드 그대로
+			return true;
+		};
+		m_homeView.m_onPopupReady = [this](int item) -> bool
+		{
+			// 팝업 카드([격자] 카드 1.6배 폭)의 커버: 그릴 때와 같은 크기로 (없으면 읽기 시작)
+			if (item < 0 || item >= static_cast<int>(m_lib.items.size()) || m_vcardW <= 0)
+				return true;
+			const int w = m_vcardW * 8 / 5;
+			const bool oldPortrait = m_coverPortrait;
+			m_coverPortrait = false;
+			m_coverFill = false;
+			bool loading = false;
+			CBitmap* bmp = GetVideoCover(item, w, w * 9 / 16, &loading);
+			m_coverPortrait = oldPortrait;
+			return bmp != nullptr || !loading;   // 읽었음 · 커버 없음 = 준비됨
+		};
+		m_homeView.m_onDrawPartZones = [this](CDC* dc, const CRect& rc, int n, int hot, int sel) { DrawPartZoneCells(dc, rc, n, hot, sel); };
+		m_homeView.m_onDrawPopupCoverOverlay = [this](CDC* dc, int item, const CRect& rc) { DrawHomePopupCoverOverlay(dc, item, rc); };
+		m_homeView.m_onDrawPopupCard = [this](CDC* dc, int item, const std::vector<int>& parts, const CRect& rc, bool selected)
+		{
+			const bool oldImageOnly = m_cardImageOnly, oldPortrait = m_coverPortrait;
+			m_cardImageOnly = false;   // [격자] 카드 모양 (이미지 + 품번 · 발매일 · 제목 · 집계)
+			m_coverPortrait = false;
+			m_popupCardDraw = true;
+			m_popupHomeHost = true;
+			const int oldImgH = m_vcardImgH;
+			m_vcardImgH = rc.Width() * 9 / 16;   // 넓힌 카드의 커버 높이 (그리는 동안만)
+			dc->FillSolidRect(rc, kBackColor);
+			m_drawParts = &parts;   // 분할 영상: 재생 시간 = 파트들 합
+			DrawVideoCardAt(dc, -1, item, rc, selected, true);
+			m_drawParts = nullptr;
+			if (!selected)
+			{
+				// 가장자리 1px 밝은 테두리 (그림자와 함께 아래 화면과 구분 - 고르면 카드의 선택 테두리)
+				CBrush edge(RGB(0x5A, 0x5E, 0x66));
+				dc->FrameRect(rc, &edge);
+			}
+			m_vcardImgH = oldImgH;
+			m_popupHomeHost = false;
+			m_popupCardDraw = false;
+			m_cardImageOnly = oldImageOnly;
+			m_coverPortrait = oldPortrait;
+		};
+		m_homeView.m_onPreviewFile = [this](int item) -> CString
+		{
+			if (item < 0 || item >= static_cast<int>(m_lib.items.size()) || IsItemOffline(item))
+				return CString();
+			const CString file = PreviewFileOf(item);
+			return ::PathFileExistsW(file) ? file : CString();
+		};
+	}
+
 	CreateScrollBars();
+	if (m_homeView.GetSafeHwnd())
+		ShowHome(true);   // 시작하면 늘 홈 화면
 
 	if (m_startupRelinked > 0 || !dbConvertNote.IsEmpty())
 	{
@@ -2629,6 +2824,7 @@ void CRuliTissueDlg::LayoutControls(int cx, int cy)
 	// 상단 도구줄: [영상][배우][제작사][태그] 토글 버튼 (붙여서) → [폴더 추가] ...
 	int x = m, y = m;
 	const int radioH = btnH;
+	MoveCtrl(IDC_BTN_HOME,     x, y, DX(46), radioH);  x += DX(46) + 2;   // [홈] (맨 왼쪽)
 	MoveCtrl(IDC_RADIO_VIDEO,  x, y, DX(52), radioH);  x += DX(52) + 2;   // 아이콘 자리만큼 넓게
 	MoveCtrl(IDC_RADIO_ACTOR,  x, y, DX(52), radioH);  x += DX(52) + 2;
 	MoveCtrl(IDC_RADIO_STUDIO, x, y, DX(60), radioH);  x += DX(60) + 2;
@@ -3118,6 +3314,12 @@ void CRuliTissueDlg::LayoutControls(int cx, int cy)
 	{
 		MoveCtrl(IDC_PLAYER_VIEW, lx, top, leftW, bottom - top);
 		ApplyPlayerPane();
+	}
+	// 홈: 탭 줄 아래 ~ 아래 버튼 줄 위 전체 (좌우 여백까지), 그 안의 다른 컨트롤은 숨김
+	if (m_homeOn && m_homeView.GetSafeHwnd())
+	{
+		MoveCtrl(IDC_HOME_VIEW, m, top, cx - m * 2, bottom - top);
+		ApplyHomePane();
 	}
 
 	FlushLayoutRedraw();   // 옮긴 컨트롤 영역만 다시 그림 (그대로인 버튼은 깜빡이지 않음)
@@ -4246,6 +4448,8 @@ void CRuliTissueDlg::OnDestroy()
 	// 미리보기 영상: 재생 멈춤, 만드는 중이면 ffmpeg 를 끝내고 기다림, 남은 결과 메시지 정리
 	KillTimer(kPreviewHoverTimer);
 	KillTimer(kGearSpinTimer);
+	KillTimer(kLoadAnimTimer);
+	m_loadAnimOn = false;
 	StopPreviewPlayer();
 	StopWallPlayers();
 	m_wallRenderer.Destroy();   // 렌더 스레드 · 디코더 정리 (격자 창이 없어지기 전에)
@@ -4298,6 +4502,13 @@ LRESULT CRuliTissueDlg::OnCardMediaReady(WPARAM, LPARAM lParam)
 	m_cardMedia[r->key] = r->info;
 	if (r->info.ok && m_grid.GetSafeHwnd() && m_grid.IsWindowVisible())
 		m_grid.Invalidate(FALSE);   // 받은 해상도 · 재생 시간으로 다시 그림
+	if (r->info.ok && m_homeOn && m_homeHero >= 0 && m_homeHero < static_cast<int>(m_lib.items.size()) && m_homeView.GetSafeHwnd())
+	{
+		CString hk = m_lib.items[m_homeHero].path;
+		hk.MakeLower();
+		if (hk == r->key)
+			m_homeView.HeroInfoChanged();   // 홈 배너 해상도 마크
+	}
 	if (r->info.ok && VideoListActive() && m_list.GetSafeHwnd() && !m_listMediaTimer)
 	{
 		// [리스트] 재생 시간 · 해상도 열: 결과가 연달아 오므로 0.15초 모아서 한 번만 다시 그림 (결과마다 표 전체를 다시 그리면 스크롤이 느려짐)
@@ -4733,6 +4944,8 @@ void CRuliTissueDlg::OnModeChanged(UINT nID)
 	const int mode = static_cast<int>(nID) - IDC_RADIO_VIDEO;
 	if (m_playerOn)
 		ExitPlayer();   // 탭을 누르면 재생 중인 내장 플레이어는 끔 (같은 탭이면 목록으로 돌아오기만)
+	if (m_homeOn)
+		ShowHome(false);   // 홈에서 탭 버튼: 홈을 닫고 그 탭 (홈 전에 보던 탭이면 그 화면 그대로)
 	if (mode == m_mode || mode < MODE_VIDEO || mode >= MODE_COUNT)
 		return;
 
@@ -4763,7 +4976,6 @@ void CRuliTissueDlg::OnModeChanged(UINT nID)
 	ApplyTabPageSize();   // 탭마다 따로 저장한 페이지당 개수
 	m_catSelKind = -1;
 	m_catSelValue.Empty();
-	AfxGetApp()->WriteProfileInt(L"Settings", L"ViewMode", m_mode);
 
 	// 이전 탭의 상세 상태를 모두 비움 (제작사 메모 · 링크 · 레이블/제작사 카드 · 출연 배우 카드 · 이름 줄 · 미리보기)
 	SetNamedMemoTarget(0, CString());
@@ -5958,6 +6170,8 @@ void CRuliTissueDlg::OnBnClickedSettings()
 	const int savedTheme = Theme::Find(AfxGetApp()->GetProfileString(L"Settings", L"Theme", L"Stash"));   // 저장된 테마 (다시 시작 전이면 지금 화면과 다를 수 있음)
 	dlg.m_themeIndex = (savedTheme >= 0) ? savedTheme : Theme::Current();
 	const INT_PTR result = dlg.DoModal();
+	if (result == IDOK && m_homeOn)
+		BuildHomeData(false);   // 설정 [홈] (줄 · 순서 · 카드 수 · 배너 · 한눈에 보기) - SFW 등으로 커버를 버리면 다시 그릴 때 새로 읽음
 	if (result == IDOK && dlg.m_sfw != IsSfwMosaic())
 	{
 		// SFW: 배우 · 영상 이미지 모자이크 켜기/끄기 → 읽어 둔 이미지를 모두 버리고 다시 읽음
@@ -6396,6 +6610,8 @@ void CRuliTissueDlg::GoToVideoPath(const CString& path)
 		return;
 	if (m_playerOn)
 		ExitPlayer();
+	if (m_homeOn)
+		ShowHome(false);   // 홈 배너 [영상 상세] · 메뉴 [영상 탭에서 보기]
 	CommitDetails();
 	if (m_mode != MODE_VIDEO)
 		OnModeChanged(IDC_RADIO_VIDEO);
@@ -12890,6 +13106,25 @@ void CRuliTissueDlg::OnTimer(UINT_PTR nIDEvent)
 			m_list.Invalidate(FALSE);
 		return;
 	}
+	if (nIDEvent == kLoadAnimTimer)
+	{
+		// 이미지 불러오는 중 표시 움직임: 지난번 이후 "읽는 중"으로 그린 영상 자리만 다시 그림 (다 읽었거나 안 보이면 다음엔 안 적혀 멈춤)
+		std::set<int> items;
+		items.swap(m_loadAnimItems);
+		const bool pkg = m_loadAnimPkg;
+		m_loadAnimPkg = false;
+		if (items.empty() && !pkg)
+		{
+			KillTimer(kLoadAnimTimer);
+			m_loadAnimOn = false;
+			return;
+		}
+		for (int item : items)
+			InvalidateCoverItem(item);
+		if (pkg && m_pkgPopup.GetSafeHwnd() && m_pkgPopup.IsWindowVisible())
+			m_pkgPopup.Invalidate(FALSE);
+		return;
+	}
 	if (nIDEvent == kGearSpinTimer)
 	{
 		// 미리보기를 만드는 동안 설정 버튼 톱니바퀴를 돌림
@@ -13212,7 +13447,7 @@ namespace
 	// 이미지 파일 → w×h 32비트 DIB (비율 유지 · 가운데 · 남는 곳은 배경색) - 백그라운드 스레드용 (화면 DC 를 쓰지 않음)
 	//  portrait: 세로 카드용 - 가로가 더 긴 이미지는 오른쪽 절반, 세로가 더 긴 이미지는 전체를 폭에 맞춤 (넘치는 위아래는 가운데 기준으로 잘라냄)
 	//  whole: 세로 커버 파일(_V) - 가로가 더 길어도 반으로 자르지 않고 전체를 폭에 맞춤
-	HBITMAP MakeCoverBitmap(const CString& file, int w, int h, COLORREF back, bool portrait = false, bool whole = false)
+	HBITMAP MakeCoverBitmap(const CString& file, int w, int h, COLORREF back, bool portrait = false, bool whole = false, bool fill = false)
 	{
 		CImage img;
 		if (file.IsEmpty() || !LoadImageFileSfw(img, file) || img.IsNull())   // SFW: 모자이크 (백그라운드 스레드)
@@ -13262,8 +13497,21 @@ namespace
 			::DeleteDC(mem);
 			return bmp;
 		}
-		// 비율을 유지한 채 이미지 전체가 카드 이미지 칸에 들어가도록 맞춤 (자르지 않음, 가운데 정렬)
 		const double iw = img.GetWidth(), ih = img.GetHeight();
+		if (fill)
+		{
+			// 비율을 유지한 채 칸을 가득 채움 (넘치는 쪽은 가운데 기준으로 잘라냄 - 홈 큰 이미지 배너)
+			const double s = (std::max)(w / iw, h / ih);
+			const int sw = (std::max)(1, (std::min)(static_cast<int>(iw), static_cast<int>(w / s + 0.5)));
+			const int sh = (std::max)(1, (std::min)(static_cast<int>(ih), static_cast<int>(h / s + 0.5)));
+			::SetStretchBltMode(mem, HALFTONE);
+			::SetBrushOrgEx(mem, 0, 0, nullptr);
+			img.StretchBlt(mem, 0, 0, w, h, (static_cast<int>(iw) - sw) / 2, (static_cast<int>(ih) - sh) / 2, sw, sh, SRCCOPY);
+			::SelectObject(mem, old);
+			::DeleteDC(mem);
+			return bmp;
+		}
+		// 비율을 유지한 채 이미지 전체가 카드 이미지 칸에 들어가도록 맞춤 (자르지 않음, 가운데 정렬)
 		const double scale = (std::min)(w / iw, h / ih);
 		const int dw = (std::max)(1, (std::min)(w, static_cast<int>(iw * scale + 0.5)));
 		const int dh = (std::max)(1, (std::min)(h, static_cast<int>(ih * scale + 0.5)));
@@ -13317,7 +13565,7 @@ CBitmap* CRuliTissueDlg::GetVideoCover(int itemIdx, int w, int h, bool* loading,
 	if (itemIdx < 0 || itemIdx >= static_cast<int>(m_lib.items.size()) || w <= 0 || h <= 0)
 		return nullptr;
 	CString key;
-	key.Format(L"%s|%dx%d%s", static_cast<LPCWSTR>(m_lib.items[itemIdx].path), w, h, m_coverPortrait ? L"|p" : L"");   // |p = 세로 카드용으로 자름
+	key.Format(L"%s|%dx%d%s%s", static_cast<LPCWSTR>(m_lib.items[itemIdx].path), w, h, m_coverPortrait ? L"|p" : L"", m_coverFill ? L"|f" : L"");   // |p = 세로 카드용으로 자름, |f = 가득 채우게 자름
 	key.MakeLower();
 	auto it = m_videoCovers.find(key);
 	if (it != m_videoCovers.end())
@@ -13416,13 +13664,13 @@ CBitmap* CRuliTissueDlg::GetVideoCover(int itemIdx, int w, int h, bool* loading,
 						r->bmp = MakeCoverBitmap(vcache, job.w, job.h, kThumbBackColor, true, true);   // 디스크 연결 안 됨 → 캐시의 세로 커버
 					else if (!file.IsEmpty())
 					{
-						r->bmp = MakeCoverBitmap(file, job.w, job.h, kThumbBackColor, job.portrait);
+						r->bmp = MakeCoverBitmap(file, job.w, job.h, kThumbBackColor, job.portrait, false, job.fill);
 						// 이동식 디스크 영상: 커버를 캐시에 보관 (디스크를 빼도 표시)
 						if (r->bmp && !job.cacheFile.IsEmpty() && !::PathFileExistsW(job.cacheFile))
 							CVideoLibrary::SaveCoverCache(file, job.cacheFile);
 					}
 					else if (!job.cacheFile.IsEmpty() && ::PathFileExistsW(job.cacheFile))
-						r->bmp = MakeCoverBitmap(job.cacheFile, job.w, job.h, kThumbBackColor, job.portrait);   // 디스크 연결 안 됨 → 캐시의 커버
+						r->bmp = MakeCoverBitmap(job.cacheFile, job.w, job.h, kThumbBackColor, job.portrait, false, job.fill);   // 디스크 연결 안 됨 → 캐시의 커버
 					if (!::IsWindow(q->hwnd) || !::PostMessageW(q->hwnd, WM_APP_COVER_READY, 0, reinterpret_cast<LPARAM>(r)))
 					{
 						if (r->bmp) ::DeleteObject(r->bmp);
@@ -13446,6 +13694,7 @@ CBitmap* CRuliTissueDlg::GetVideoCover(int itemIdx, int w, int h, bool* loading,
 		job.item = itemIdx;
 		job.cacheFile = m_lib.CoverCacheFile(job.videoPath);   // 이동식 디스크 영상이면 커버 캐시 파일
 		job.portrait = m_coverPortrait;
+		job.fill = m_coverFill && !m_coverPortrait;
 		if (prefetch)
 			m_coverQ->q.push_front(job);   // 미리 읽기: 보이는 카드 다음에
 		else
@@ -13520,6 +13769,23 @@ LRESULT CRuliTissueDlg::OnCoverReady(WPARAM, LPARAM lParam)
 	}
 	m_videoCovers[r->key] = std::move(bmp);
 	m_coverUse[r->key] = ++m_coverTick;
+	InvalidateCoverItem(r->item);
+	return 0;
+}
+
+void CRuliTissueDlg::NoteCoverLoading(int item)
+{
+	if (item < 0)
+		return;
+	m_loadAnimItems.insert(item);
+	if (!m_loadAnimOn)
+		m_loadAnimOn = SetTimer(kLoadAnimTimer, 50, nullptr) != 0;
+}
+
+void CRuliTissueDlg::InvalidateCoverItem(int item)
+{
+	if (item < 0)
+		return;
 	// 그 카드가 화면에 보이면 그 카드만 다시 그림 (전체를 다시 그리면 스크롤 중 깜빡이고 무거움)
 	if (m_grid.GetSafeHwnd() && m_grid.IsWindowVisible())
 	{
@@ -13527,7 +13793,7 @@ LRESULT CRuliTissueDlg::OnCoverReady(WPARAM, LPARAM lParam)
 		m_grid.GetClientRect(&client);
 		for (size_t row = 0; row < m_view.size(); ++row)
 		{
-			if (m_view[row] != r->item)
+			if (m_view[row] != item)
 				continue;
 			CRect card;
 			if (m_grid.GetCardRect(GridIdxOf(static_cast<int>(row)), card) && CRect().IntersectRect(&card, &client))
@@ -13539,7 +13805,7 @@ LRESULT CRuliTissueDlg::OnCoverReady(WPARAM, LPARAM lParam)
 	{
 		// [리스트]: 그 줄의 커버 칸만 다시 그림
 		for (size_t row = 0; row < m_view.size(); ++row)
-			if (m_view[row] == r->item)
+			if (m_view[row] == item)
 			{
 				CRect rc;
 				if (ListCoverRect(static_cast<int>(row), rc))
@@ -13549,16 +13815,17 @@ LRESULT CRuliTissueDlg::OnCoverReady(WPARAM, LPARAM lParam)
 	}
 	if (m_mode == MODE_COLLECTION && m_catGrid.GetSafeHwnd() && m_catGrid.IsWindowVisible())
 		m_catGrid.Invalidate(FALSE);   // 컬렉션 카드의 대표 영상 이미지
+	if (m_homeOn && m_homeView.GetSafeHwnd())
+		m_homeView.InvalidateItem(item);   // 홈 카드 · 배너 (팝업 카드 포함)
 	if (m_yearView.GetSafeHwnd() && m_yearView.IsWindowVisible())   // 연도별 보기도 그 카드만
 	{
 		for (size_t row = 0; row < m_view.size(); ++row)
-			if (m_view[row] == r->item)
+			if (m_view[row] == item)
 			{
 				m_yearView.InvalidateItem(static_cast<int>(row));
 				break;
 			}
 	}
-	return 0;
 }
 
 void CRuliTissueDlg::GridPrefetch(int first, int last)
@@ -13867,7 +14134,20 @@ void CRuliTissueDlg::DrawVideoCard(CDC* dc, int row, const CRect& rc, bool selec
 {
 	if (row < 0 || row >= static_cast<int>(m_view.size()))
 		return;
-	const int idx = m_view[row];
+	DrawVideoCardAt(dc, row, -1, rc, selected, focused);
+}
+
+void CRuliTissueDlg::DrawVideoCardAt(CDC* dc, int row, int item, const CRect& rc, bool selected, bool focused)
+{
+	if (row >= 0)
+	{
+		if (row >= static_cast<int>(m_view.size()))
+			return;
+		item = m_view[row];
+	}
+	if (item < 0 || item >= static_cast<int>(m_lib.items.size()))
+		return;
+	const int idx = item;
 	const VideoItem& v = m_lib.items[idx];
 	const int radius = (m_cardImageOnly && VideoWallActive()) ? 0 : DX(4);   // [월 모드]: 빈틈없이 붙이므로 각진 모서리
 
@@ -13925,17 +14205,12 @@ void CRuliTissueDlg::DrawVideoCard(CDC* dc, int row, const CRect& rc, bool selec
 		}
 		else if (coverLoading)
 		{
-			// 이미지를 읽는 중: 어두운 재생 아이콘 + "불러오는 중..." (기본 이미지와 구분되게)
+			// 이미지를 읽는 중: 점 세 개 물결 (타이머로 움직임 - 기본 이미지와 구분되게)
 			dc->FillSolidRect(img, kThumbBackColor);
-			CRect iconRc = img;
-			iconRc.bottom -= img.Height() / 6;
-			VectorIcon::Movie(dc, iconRc, RGB(0x5C, 0x6A, 0x74), 0.55);
-			CRect textRc(img.left, iconRc.bottom - img.Height() / 12, img.right, img.bottom - DY(2));
-			CFont* prevFont = dc->SelectObject(GetFont());
-			dc->SetBkMode(TRANSPARENT);
-			dc->SetTextColor(RGB(0xA8, 0xB4, 0xBC));
-			TextFB::DrawFmt(dc, L"불러오는 중...", textRc, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-			dc->SelectObject(prevFont);
+			VectorIcon::LoadingDots(dc, img, RGB(0xA8, 0xB4, 0xBC));
+			NoteCoverLoading(idx);
+			if (m_popupCardDraw && !m_popupHomeHost)
+				m_loadAnimPkg = true;   // [패키지] 팝업 카드 (홈 팝업은 홈 화면이 그 영상으로 다시 그림)
 		}
 		else
 		{
@@ -13948,7 +14223,7 @@ void CRuliTissueDlg::DrawVideoCard(CDC* dc, int row, const CRect& rc, bool selec
 	if (m_cardImageOnly)
 	{
 		// [세로] 격자: 분할 영상 합쳐 보기 카드에 마우스를 올리면 카드 전체에 파트 칸 (가로 카드의 이미지 위와 같음)
-		if (VideoWallActive())   // [패키지] 는 파트 칸 없음 (팝업 카드에서 고름)
+		if (VideoWallActive() && row >= 0)   // [패키지] 는 파트 칸 없음 (팝업 카드에서 고름)
 			DrawPartZones(dc, row, rc, img, radius, m_grid.HotRow() == GridIdxOf(row) && m_grid.HotZone() == 1);
 		// 연도별 보기: 이미지만 (로고 · 별점 리본 · 재생 시간 · 아래 글자 없음), 선택 테두리만
 		if (selected)
@@ -13962,12 +14237,13 @@ void CRuliTissueDlg::DrawVideoCard(CDC* dc, int row, const CRect& rc, bool selec
 			dc->SelectObject(op);
 			dc->SelectObject(ob);
 		}
-		DrawShotBadge(dc, row, rc);   // 스크린샷 추출 "(3/15)" / "(대기 2)" — 커버 이미지 왼쪽 아래
+		if (row >= 0)
+			DrawShotBadge(dc, row, rc);   // 스크린샷 추출 "(3/15)" / "(대기 2)" — 커버 이미지 왼쪽 아래
 		return;
 	}
 
 	// 이미지 위에 마우스를 올리면 이미지만 (로고 · 별점 리본 · 해상도 / 재생 시간이 부드럽게 사라짐 / 나타남)
-	const int gIdx = GridIdxOf(row);   // 격자 칸 (분할 영상 합쳐 보기면 카드 칸, 아니면 행과 같음)
+	const int gIdx = (row >= 0) ? GridIdxOf(row) : -1;   // 격자 칸 (분할 영상 합쳐 보기면 카드 칸, 아니면 행과 같음 - 목록에 없는 영상은 -1)
 	const bool imageOnly = !m_popupCardDraw && (m_grid.HotRow() == gIdx && m_grid.HotZone() == 1);   // [패키지] 팝업 카드: 마우스 오버 표시 없음
 	int overlayAlpha = 255;   // 0 = 숨김, 255 = 다 보임
 	if (!m_popupCardDraw)
@@ -14040,6 +14316,22 @@ void CRuliTissueDlg::DrawVideoCard(CDC* dc, int row, const CRect& rc, bool selec
 					if (all && sum > 0)
 						total100ns = sum;
 				}
+				else if (row < 0 && m_drawParts && m_drawParts->size() >= 2)
+				{
+					// 목록에 없는 분할 영상 (홈 팝업 카드): 파트들 합
+					ULONGLONG sum = 0;
+					bool all = true;
+					for (int pi : *m_drawParts)
+					{
+						if (pi < 0 || pi >= static_cast<int>(m_lib.items.size()))
+							continue;
+						const CMediaInfoLabel::Info* inf = CardMediaInfo(m_lib.items[pi].path);
+						if (!inf) { all = false; continue; }
+						sum += inf->duration100ns;
+					}
+					if (all && sum > 0)
+						total100ns = sum;
+				}
 			}
 			if (total100ns > 0)
 			{
@@ -14105,7 +14397,8 @@ void CRuliTissueDlg::DrawVideoCard(CDC* dc, int row, const CRect& rc, bool selec
 		tmp.SelectObject(ob);
 	}
 
-	DrawPartZones(dc, row, rc, img, radius, imageOnly);   // 분할 영상 합쳐 보기: 파트 칸 (이미지 위에 마우스를 올렸을 때)
+	if (row >= 0)
+		DrawPartZones(dc, row, rc, img, radius, imageOnly);   // 분할 영상 합쳐 보기: 파트 칸 (이미지 위에 마우스를 올렸을 때)
 	// 아래 순번 · 라벨에서 쓰는 이 카드의 묶음 / 고른 파트
 	const auto partsIt = m_gridParts.find(gIdx);
 	const bool merged = (partsIt != m_gridParts.end() && GridRowOf(gIdx) == row);
@@ -14118,7 +14411,8 @@ void CRuliTissueDlg::DrawVideoCard(CDC* dc, int row, const CRect& rc, bool selec
 	}
 
 	// 스크린샷 추출 중인 영상: 카드 왼쪽 아래에 "(3/15)", 대기 중인 영상은 "(대기 2)" (더블클릭하면 멈춤 / 대기열에서 뺌)
-	DrawShotBadge(dc, row, rc);
+	if (row >= 0)
+		DrawShotBadge(dc, row, rc);
 
 	CFont* normal = GetFont();
 	CFont* oldFont = dc->SelectObject(&m_videoTitleFont);   // 제목: 2pt 큰 글꼴
@@ -14356,8 +14650,8 @@ void CRuliTissueDlg::DrawVideoCard(CDC* dc, int row, const CRect& rc, bool selec
 		{
 			CPoint pt;
 			::GetCursorPos(&pt);
-			CWnd* host = m_popupCardDraw ? static_cast<CWnd*>(&m_pkgPopup) : static_cast<CWnd*>(&m_grid);
-			if (!host->GetSafeHwnd())
+			CWnd* host = m_popupHomeHost ? m_homeView.PopupWindow() : (m_popupCardDraw ? static_cast<CWnd*>(&m_pkgPopup) : static_cast<CWnd*>(&m_grid));
+			if (!host || !host->GetSafeHwnd())
 				return false;
 			host->ScreenToClient(&pt);
 			const CRect hb(sx - DX(3), y - m_cardPad / 2, sx + iconR * 2 + gapIcon + dc->GetTextExtent(pText).cx + DX(3), y + m_cardLine + m_cardPad / 2);
@@ -15744,6 +16038,11 @@ void CRuliTissueDlg::RenameRow(int row, CString newName)
 
 void CRuliTissueDlg::OnBnClickedDelete()
 {
+	if (m_homeOn)
+	{
+		AfxMessageBox(L"홈에서는 DB 삭제를 할 수 없습니다.\n카드 오른쪽 클릭 [영상 탭에서 보기]로 영상 탭에서 고른 뒤 삭제하세요.", MB_ICONINFORMATION);
+		return;
+	}
 	// 선택한 영상의 DB 정보(제목/별점/배우/스튜디오/발매일/태그/메모)만 삭제 - 파일은 그대로 둠
 	const int row = GetSelectedRow();
 	const int idx = GetSelectedItem();
@@ -15829,6 +16128,15 @@ void CRuliTissueDlg::OnBnClickedOpenDb()
 
 void CRuliTissueDlg::OnBnClickedExplorer()
 {
+	if (m_homeOn)
+	{
+		const int h = m_homeView.SelectedItem();
+		if (h < 0)
+			AfxMessageBox(L"홈에서 영상 카드를 고르세요.", MB_ICONINFORMATION);
+		else if (!IsItemOffline(h))
+			HomeSelectInExplorer(m_hWnd, m_lib.items[h].path);
+		return;
+	}
 	const int idx = GetSelectedItem();
 	if (idx < 0)
 	{
@@ -15854,6 +16162,16 @@ void CRuliTissueDlg::OnBnClickedExplorer()
 
 void CRuliTissueDlg::OnBnClickedOpenDefault()
 {
+	if (m_homeOn)
+	{
+		// 홈: 고른 카드를 재생
+		const int h = m_homeView.SelectedItem();
+		if (h < 0)
+			AfxMessageBox(L"홈에서 영상 카드를 고르세요.", MB_ICONINFORMATION);
+		else
+			PlayFromHome(h);
+		return;
+	}
 	const int idx = GetSelectedItem();
 	if (idx < 0)
 	{
@@ -16054,7 +16372,7 @@ void CRuliTissueDlg::SaveResume(int idx, double pos, double dur)
 	if (dur > 60.0 && pos > 10.0 && pos < dur - 20.0)
 	{
 		CString v;
-		v.Format(L"%.1f", pos);
+		v.Format(L"%.1f|%.1f", pos, dur);   // 위치|길이 (길이는 홈 [이어 보기] 진행 막대 - LoadResume 은 앞 숫자만 읽음)
 		AfxGetApp()->WriteProfileString(L"PlayerResume", key, v);
 	}
 	else
@@ -16073,7 +16391,13 @@ void CRuliTissueDlg::EnterPlayer(int idx)
 			OpenExternal(idx);
 			return;
 		}
-		m_player.onBack = [this]() { ExitPlayer(); };
+		m_player.onBack = [this]()
+		{
+			const bool home = m_homeReturn;   // 홈에서 재생했으면 홈으로 돌아감
+			ExitPlayer();
+			if (home)
+				ShowHome(true, true);
+		};
 		m_player.onPlayCounted = [this]() { RecordPlay(m_playerItem); };   // 누적 1분 또는 길이 10% 재생 = 1회
 		m_player.onDocked = [this]()
 		{
@@ -16115,6 +16439,7 @@ void CRuliTissueDlg::ExitPlayer()
 	SaveResume(m_playerItem, m_player.Position(), m_player.Duration());
 	m_player.Close();
 	m_playerOn = false;
+	m_homeReturn = false;
 	m_player.ShowWindow(SW_HIDE);
 	for (HWND h : m_playerHidden)
 		if (::IsWindow(h))
@@ -16154,6 +16479,812 @@ void CRuliTissueDlg::ApplyPlayerPane()
 		w->ShowWindow(SW_HIDE);
 		if (std::find(m_playerHidden.begin(), m_playerHidden.end(), h) == m_playerHidden.end())
 			m_playerHidden.push_back(h);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// 홈 탭 (맨 왼쪽 [홈] 버튼 - 넷플릭스 홈처럼 추천 배너 + 영상 카드 줄 + 한눈에 보기)
+
+void CRuliTissueDlg::OnBnClickedHome()
+{
+	if (m_homeOn)
+	{
+		// 홈에서 [홈]을 다시 누름: 새로 고침 ([랜덤 추천] 줄도 새로) + 맨 위로
+		m_homeSeed = ::GetTickCount();
+		BuildHomeData(true);
+		m_homeView.SetFocus();
+		return;
+	}
+	ShowHome(true);
+}
+
+void CRuliTissueDlg::ShowHome(bool on, bool keepState)
+{
+	if (!m_homeView.GetSafeHwnd())
+		return;
+	if (on)
+	{
+		m_homeReturn = false;
+		if (m_playerOn)
+			ExitPlayer();
+		CommitDetails();
+		const bool was = m_homeOn;
+		m_homeOn = true;
+		if (!was && !keepState)
+			m_homeSeed = ::GetTickCount();   // [랜덤 추천] 줄은 홈을 열 때마다 새로 (배너는 프로그램이 켜 있는 동안 그대로 - m_homeHero)
+		BuildHomeData(!was && !keepState);
+		if (!was)
+		{
+			m_ctrlRects.erase(IDC_HOME_VIEW);
+			m_homeView.ShowWindow(SW_SHOW);
+		}
+		UpdateModeButtons();
+		CRect c;
+		GetClientRect(&c);
+		LayoutControls(c.Width(), c.Height());
+		m_homeView.UpdateHeroPreview();   // 보이게 된 뒤 배너 미리보기 시작
+		m_homeView.SetFocus();
+	}
+	else
+	{
+		if (!m_homeOn)
+			return;
+		m_homeOn = false;
+		m_homeView.StopHeroPreview();
+		m_homeView.ShowWindow(SW_HIDE);
+		for (HWND h : m_homeHidden)
+			if (::IsWindow(h))
+				::ShowWindow(h, SW_SHOWNA);
+		m_homeHidden.clear();
+		UpdateModeButtons();
+		UpdateLeftPane();   // 탭 · 보기 상태대로 다시 보이기 / 숨기기 + 배치
+	}
+}
+
+void CRuliTissueDlg::ApplyHomePane()
+{
+	if (!m_homeOn || !m_homeView.GetSafeHwnd())
+		return;
+	if (!m_homeView.IsWindowVisible())
+		m_homeView.ShowWindow(SW_SHOW);
+	CRect pane;
+	m_homeView.GetWindowRect(&pane);
+	pane.InflateRect(1, 1);
+	const HWND bar = m_scrollBars[13].GetSafeHwnd();   // 홈 세로 스크롤바 (CreateScrollBars)
+	for (CWnd* w = GetWindow(GW_CHILD); w; w = w->GetWindow(GW_HWNDNEXT))
+	{
+		const HWND h = w->GetSafeHwnd();
+		if (h == m_homeView.GetSafeHwnd() || h == bar || !w->IsWindowVisible())
+			continue;
+		CRect r;
+		w->GetWindowRect(&r);
+		if (r.IsRectEmpty())
+			continue;
+		CRect u;
+		u.UnionRect(pane, r);
+		if (u != pane)
+			continue;   // 홈 자리 안에 다 들어가는 컨트롤만 (탭 줄 · 아래 버튼 줄은 그대로)
+		w->ShowWindow(SW_HIDE);
+		if (std::find(m_homeHidden.begin(), m_homeHidden.end(), h) == m_homeHidden.end())
+			m_homeHidden.push_back(h);
+	}
+	m_homeView.SetWindowPos(&CWnd::wndTop, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+	if (bar && ::IsWindowVisible(bar))
+		::SetWindowPos(bar, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+}
+
+void CRuliTissueDlg::PickHomeHero(bool next)
+{
+	// 배너 영상 (아직 안 본 영상 - 별점은 보고 나서 매기므로 쓰지 않음):
+	//  ① 즐겨찾기 배우 · 제작사 · 태그가 있는 영상 → ② 없으면 최근 30일 안에 추가된 영상 → ③ 없으면 안 본 영상 전체 → ④ 그것도 없으면 전체
+	//  - 처음(next = false)은 무작위 (프로그램을 켤 때마다 다른 영상 - 켜 있는 동안은 탭을 오가도 그대로), [다른 추천]은 같은 후보 안에서 지금과 다른 영상을 무작위로
+	const int n = static_cast<int>(m_lib.items.size());
+	auto lowerSet = [](const std::vector<NamedInfo>& list)
+	{
+		std::set<CString> s;
+		for (const NamedInfo& x : list)
+			if (x.favorite && !x.name.IsEmpty())
+			{
+				CString k = x.name;
+				k.MakeLower();
+				s.insert(k);
+			}
+		return s;
+	};
+	std::set<CString> favActors;
+	for (const ActorInfo& a : m_lib.actors)
+		if (a.favorite)
+		{
+			CString k = a.name;
+			k.MakeLower();
+			favActors.insert(k);
+		}
+	const std::set<CString> favStudios = lowerSet(m_lib.studios);
+	const std::set<CString> favTags = lowerSet(m_lib.tagInfos);
+	// 즐겨찾기 이유 (배우 → 제작사 → 태그 순, 없으면 빈 문자열)
+	auto favReason = [&](const VideoItem& v) -> CString
+	{
+		for (const CString& name : HomeSplitNames(v.actors))
+		{
+			CString k = name;
+			k.MakeLower();
+			if (favActors.count(k))
+			{
+				CString r;
+				r.Format(L"즐겨찾기 배우 %s 의 영상입니다.", static_cast<LPCWSTR>(name));
+				return r;
+			}
+		}
+		if (!v.studio.IsEmpty())
+		{
+			CString k = v.studio;
+			k.Trim();
+			k.MakeLower();
+			if (favStudios.count(k))
+			{
+				CString r;
+				r.Format(L"즐겨찾기 제작사 %s 의 영상입니다.", static_cast<LPCWSTR>(v.studio));
+				return r;
+			}
+		}
+		for (const CString& tag : HomeSplitNames(v.tags))
+		{
+			CString k = tag;
+			k.MakeLower();
+			if (favTags.count(k))
+			{
+				CString r;
+				r.Format(L"즐겨찾기 태그 '%s' 가 붙은 영상입니다.", static_cast<LPCWSTR>(tag));
+				return r;
+			}
+		}
+		return CString();
+	};
+	FILETIME nowFt = {};
+	::GetSystemTimeAsFileTime(&nowFt);
+	const ULONGLONG nowU = (static_cast<ULONGLONG>(nowFt.dwHighDateTime) << 32) | nowFt.dwLowDateTime;
+	const ULONGLONG kRecent = 864000000000ULL * 30;   // 30일 (100ns 단위)
+	std::vector<int> fav, recent, unplayed, all;
+	for (int i = 0; i < n; ++i)
+	{
+		if (IsItemOffline(i))
+			continue;
+		CString key;
+		int num = 0;
+		if (CVideoLibrary::PartGroupKey(m_lib.items[i].path, key, num) && num > 1)
+			continue;   // 나눠진 영상은 첫 파트만
+		const VideoItem& v = m_lib.items[i];
+		all.push_back(i);
+		if (v.playCount != 0)
+			continue;
+		unplayed.push_back(i);
+		if (!favReason(v).IsEmpty())
+			fav.push_back(i);
+		else if (v.modified && nowU > v.modified && nowU - v.modified < kRecent)
+			recent.push_back(i);
+	}
+	const int tier = !fav.empty() ? 0 : (!recent.empty() ? 1 : (!unplayed.empty() ? 2 : 3));
+	const std::vector<int>& pool = tier == 0 ? fav : (tier == 1 ? recent : (tier == 2 ? unplayed : all));
+	m_homeHeroReason.Empty();
+	if (pool.empty())
+	{
+		m_homeHero = -1;
+		return;
+	}
+	static std::mt19937 rng(static_cast<unsigned>(::GetTickCount64() ^ (::GetCurrentProcessId() << 16)));   // 켤 때마다 다른 순서
+	int pick = pool[rng() % pool.size()];
+	if (next && pool.size() > 1)
+	{
+		while (pick == m_homeHero)
+			pick = pool[rng() % pool.size()];
+	}
+	m_homeHero = pick;
+	const VideoItem& v = m_lib.items[pick];
+	if (tier == 0)
+		m_homeHeroReason = favReason(v) + L" 아직 안 봤습니다.";
+	else if (tier == 1)
+		m_homeHeroReason = L"최근에 추가했는데 아직 안 본 영상입니다.";
+	else if (tier == 2)
+		m_homeHeroReason = L"아직 안 본 영상 중에서 골랐습니다.";
+	else
+		m_homeHeroReason = L"라이브러리에서 무작위로 골랐습니다.";
+}
+
+CHomeView::Hero CRuliTissueDlg::MakeHomeHero(int idx) const
+{
+	CHomeView::Hero h;
+	if (idx < 0 || idx >= static_cast<int>(m_lib.items.size()))
+		return h;
+	const VideoItem& v = m_lib.items[idx];
+	h.item = idx;
+	h.label = L"오늘의 추천";
+	h.title = v.title.IsEmpty() ? v.FileName() : v.title;
+	CString meta;
+	for (const CString* s : { &v.code, &v.studio, &v.release })
+	{
+		if (s->IsEmpty())
+			continue;
+		if (!meta.IsEmpty())
+			meta += L"  ·  ";
+		meta += *s;
+	}
+	h.meta = meta;
+	h.rating = v.rating;
+	// 배우: 한 명에 한 줄, 이름 하나 - 이 영상에 출연할 때 쓴 이름(참여 별칭 · 배우 칸에 적힌 별칭)이 있으면 그것, 없으면 지금 이름(대표 이름)
+	//  같은 배우는 한 번, 등록 안 된 이름은 그대로 (영문 · 일본어 이름은 대표 이름에 들어 있으면 그대로 보임)
+	//  배너 줄 수 최대(CHomeView::kHeroActorLines)를 넘으면 마지막 줄은 "외 N명"
+	std::vector<CString> lines;
+	{
+		const std::vector<CString> credited = CVideoLibrary::SplitList(v.actorAliases);   // 이 작품에서 배우가 쓴 별칭
+		std::set<int> seen;
+		for (const CString& a : CVideoLibrary::SplitList(v.actors))
+		{
+			const int ai = m_lib.FindActorByAnyName(a);
+			if (ai < 0)
+			{
+				lines.push_back(a);
+				continue;
+			}
+			if (!seen.insert(ai).second)
+				continue;
+			const ActorInfo& info = m_lib.actors[ai];
+			CString s = info.name;   // 지금 이름
+			for (const CString& c : credited)   // 이 영상에서 쓴 이름이 있으면 그것
+				if (m_lib.FindActorByAnyName(c) == ai)
+				{
+					s = c;
+					break;
+				}
+			if (s == info.name && a.CompareNoCase(info.name) != 0)
+				s = a;   // 배우 칸에 별칭으로 적혀 있으면 그것도 이 영상에서 쓴 이름
+			lines.push_back(s);
+		}
+	}
+	const int maxLines = CHomeView::kHeroActorLines;
+	const int n = static_cast<int>(lines.size());
+	const int shown = (n > maxLines) ? maxLines - 1 : n;
+	CString actors;
+	for (int i = 0; i < shown; ++i)
+	{
+		if (!actors.IsEmpty())
+			actors += L"\n";
+		actors += lines[i];
+	}
+	if (n > shown)
+	{
+		CString more;
+		more.Format(L"외 %d명", n - shown);
+		actors += L"\n" + more;
+	}
+	h.actors = actors;
+	h.reason = m_homeHeroReason;
+	return h;
+}
+
+void CRuliTissueDlg::BuildHomeData(bool resetScroll)
+{
+	if (!m_homeView.GetSafeHwnd())
+		return;
+	const int n = static_cast<int>(m_lib.items.size());
+	const size_t kMax = static_cast<size_t>(HomeConfig::Cards());   // 줄마다 카드 수 (설정 [홈])
+	// 보일 카드 줄 (설정 [홈] - 체크 · 순서), 줄마다 그 키(rowKey)로 만들어 두고 끝에서 순서대로 모음
+	const std::vector<HomeConfig::RowSetting> rowSettings = HomeConfig::LoadRows();
+	std::set<CString> rowOn;
+	for (const HomeConfig::RowSetting& rs : rowSettings)
+		if (rs.on)
+			rowOn.insert(rs.key);
+	CString rowKey;
+
+	// 보일 영상: 연결 안 된 이동식 디스크 영상은 빼고, 나눠진 영상(파트)은 첫 파트만
+	std::vector<char> ok(n, 0);
+	std::map<int, std::vector<int>> partsOf;   // 첫 파트 → 파트들 (2개 이상)
+	{
+		std::vector<CString> keys(n);
+		std::map<CString, std::pair<int, int>> first;   // 묶음 키 → (가장 작은 순번, 그 영상)
+		std::map<CString, int> count;
+		for (int i = 0; i < n; ++i)
+		{
+			if (IsItemOffline(i))
+				continue;
+			ok[i] = 1;
+			CString k;
+			int num = 0;
+			if (CVideoLibrary::PartGroupKey(m_lib.items[i].path, k, num))
+			{
+				keys[i] = k;
+				++count[k];
+				auto it = first.find(k);
+				if (it == first.end() || num < it->second.first)
+					first[k] = { num, i };
+			}
+		}
+		// 분할 영상 묶음: 첫 파트 → 파트들 (순번 순, 패키지 모양 팝업 카드의 파트 칸)
+		std::map<CString, std::vector<std::pair<int, int>>> groups;   // 묶음 키 → (순번, 영상)
+		for (int i = 0; i < n; ++i)
+			if (ok[i] && !keys[i].IsEmpty() && count[keys[i]] >= 2)
+			{
+				CString k;
+				int num = 0;
+				CVideoLibrary::PartGroupKey(m_lib.items[i].path, k, num);
+				groups[keys[i]].push_back({ num, i });
+			}
+		for (auto& kv : groups)
+		{
+			std::stable_sort(kv.second.begin(), kv.second.end(), [](const std::pair<int, int>& a, const std::pair<int, int>& b) { return a.first < b.first; });
+			std::vector<int>& dst = partsOf[first[kv.first].second];
+			for (const auto& pr : kv.second)
+				dst.push_back(pr.second);
+		}
+		for (int i = 0; i < n; ++i)
+			if (ok[i] && !keys[i].IsEmpty() && count[keys[i]] >= 2 && first[keys[i]].second != i)
+				ok[i] = 0;
+	}
+
+	std::set<CString> favActors;
+	for (const ActorInfo& a : m_lib.actors)
+		if (a.favorite)
+		{
+			CString k = a.name;
+			k.MakeLower();
+			favActors.insert(k);
+		}
+
+	// 날짜
+	SYSTEMTIME nowSt = {};
+	::GetLocalTime(&nowSt);
+	FILETIME nowFt = {};
+	::GetSystemTimeAsFileTime(&nowFt);
+	const ULONGLONG nowU = (static_cast<ULONGLONG>(nowFt.dwHighDateTime) << 32) | nowFt.dwLowDateTime;
+	const ULONGLONG kDay = 864000000000ULL;   // 100ns 단위 하루
+	auto fileDate = [](ULONGLONG ft) -> CString
+	{
+		if (!ft)
+			return CString();
+		FILETIME f = { static_cast<DWORD>(ft & 0xFFFFFFFFULL), static_cast<DWORD>(ft >> 32) };
+		FILETIME lf = {};
+		SYSTEMTIME st = {};
+		if (!::FileTimeToLocalFileTime(&f, &lf) || !::FileTimeToSystemTime(&lf, &st))
+			return CString();
+		CString s;
+		s.Format(L"%04d-%02d-%02d", st.wYear, st.wMonth, st.wDay);
+		return s;
+	};
+
+	auto makeCard = [this, &partsOf](int i)
+	{
+		const VideoItem& v = m_lib.items[i];
+		CHomeView::Card c;
+		c.item = i;
+		c.code = !v.code.IsEmpty() ? v.code : (!v.title.IsEmpty() ? v.title : v.FileName());
+		const std::vector<CString> a = HomeSplitNames(v.actors);
+		if (a.empty())
+			c.actors = L"배우 정보 없음";
+		else
+		{
+			c.actors = a[0];
+			if (a.size() > 1)
+				c.actors += L", " + a[1];
+			if (a.size() > 2)
+			{
+				CString more;
+				more.Format(L" 외 %d명", static_cast<int>(a.size()) - 2);
+				c.actors += more;
+			}
+		}
+		c.rating = v.rating;
+		c.plays = v.playCount;
+		c.title = v.title.IsEmpty() ? v.FileName() : v.title;   // 패키지 모양 팝업 카드
+		auto pit = partsOf.find(i);
+		if (pit != partsOf.end())
+			c.parts = pit->second;   // 분할 영상: 팝업 카드 커버의 파트 칸
+		c.release = v.release;
+		c.studio = v.studio;
+		return c;
+	};
+	std::map<CString, std::vector<CHomeView::Row>> rowsByKey;
+	auto addRow = [&](const CString& title, const CString& hint, const std::vector<int>& idx, const std::function<void(CHomeView::Card&, int)>& fill)
+	{
+		if (idx.empty() || !rowOn.count(rowKey))
+			return;
+		CHomeView::Row r;
+		r.title = title;
+		r.hint = hint;
+		for (size_t k = 0; k < idx.size() && k < kMax; ++k)
+		{
+			CHomeView::Card c = makeCard(idx[k]);
+			if (fill)
+				fill(c, idx[k]);
+			r.cards.push_back(std::move(c));
+		}
+		rowsByKey[rowKey].push_back(std::move(r));
+	};
+	auto releaseExtra = [this](CHomeView::Card& c, int i) { c.extra = m_lib.items[i].release; };
+	auto byReleaseDesc = [this](int a, int b)
+	{
+		const VideoItem& x = m_lib.items[a];
+		const VideoItem& y = m_lib.items[b];
+		if (x.release.IsEmpty() != y.release.IsEmpty())
+			return !x.release.IsEmpty();   // 발매일 없는 영상은 뒤로
+		if (x.release != y.release)
+			return x.release > y.release;
+		return x.modified > y.modified;
+	};
+	auto hasFavActor = [&favActors](const VideoItem& v)
+	{
+		for (const CString& name : HomeSplitNames(v.actors))
+		{
+			CString k = name;
+			k.MakeLower();
+			if (favActors.count(k))
+				return true;
+		}
+		return false;
+	};
+
+	// 1) 이어 보기: 내장 플레이어가 위치를 기억한 영상 (레지스트리 PlayerResume\<경로 해시> = "위치|길이"), 최근 재생 순
+	rowKey = L"resume";
+	if (rowOn.count(rowKey))
+	{
+		std::map<CString, std::pair<double, double>> resume;
+		if (AfxGetApp()->GetProfileInt(L"Settings", L"PlayerResumeOn", 1))
+		{
+			if (HKEY hk = AfxGetApp()->GetSectionKey(L"PlayerResume"))
+			{
+				for (DWORD k = 0;; ++k)
+				{
+					wchar_t name[64] = {};
+					DWORD nameLen = _countof(name);
+					wchar_t data[128] = {};
+					DWORD dataLen = sizeof(data) - sizeof(wchar_t);
+					DWORD type = 0;
+					const LONG res = ::RegEnumValueW(hk, k, name, &nameLen, nullptr, &type, reinterpret_cast<LPBYTE>(data), &dataLen);
+					if (res == ERROR_NO_MORE_ITEMS)
+						break;
+					if (res != ERROR_SUCCESS || type != REG_SZ)
+						continue;
+					const CString s(data);
+					const int bar = s.Find(L'|');
+					CString key(name);
+					key.MakeUpper();
+					resume[key] = { _wtof(s), bar >= 0 ? _wtof(s.Mid(bar + 1)) : 0.0 };
+				}
+				::RegCloseKey(hk);
+			}
+		}
+		std::vector<int> v;
+		if (!resume.empty())
+			for (int i = 0; i < n; ++i)
+				if (ok[i] && resume.count(ResumeKey(m_lib.items[i].path)))
+					v.push_back(i);
+		std::stable_sort(v.begin(), v.end(), [this](int a, int b) { return m_lib.items[a].lastPlayed > m_lib.items[b].lastPlayed; });
+		addRow(L"이어 보기", L"보다가 멈춘 영상 · 마지막 위치부터", v, [&](CHomeView::Card& c, int i)
+		{
+			const auto it = resume.find(ResumeKey(m_lib.items[i].path));
+			if (it == resume.end())
+				return;
+			const double pos = it->second.first;
+			double dur = it->second.second;
+			if (dur <= 0.0)
+				dur = static_cast<double>(CMediaInfoLabel::ReadInfoCached(m_lib.items[i].path).duration100ns) / 1e7;   // 예전 기록 (위치만)
+			CString t;
+			if (dur > 0.0)
+			{
+				c.progress = pos / dur;
+				t.Format(L"%d분 남음", (std::max)(1, static_cast<int>((dur - pos) / 60.0 + 0.5)));
+			}
+			else
+			{
+				c.progress = 0.0;
+				t.Format(L"%d분부터", static_cast<int>(pos / 60.0));
+			}
+			c.extra = t;
+		});
+	}
+
+	// 2) 최근 추가: 파일 날짜가 최근인 순 (7일 안이면 NEW)
+	rowKey = L"recent";
+	if (rowOn.count(rowKey))
+	{
+		std::vector<int> v;
+		for (int i = 0; i < n; ++i)
+			if (ok[i])
+				v.push_back(i);
+		std::stable_sort(v.begin(), v.end(), [this](int a, int b) { return m_lib.items[a].modified > m_lib.items[b].modified; });
+		addRow(L"최근 추가", L"파일 날짜가 최근인 영상", v, [&](CHomeView::Card& c, int i)
+		{
+			const ULONGLONG m = m_lib.items[i].modified;
+			c.extra = fileDate(m);
+			if (m && nowU > m && nowU - m < kDay * 7)
+				c.badge = L"NEW";
+		});
+	}
+
+	// 3) 즐겨찾기 배우 신작: 즐겨찾기 배우가 나온 영상, 발매일 최신 순
+	rowKey = L"favactor";
+	if (rowOn.count(rowKey) && !favActors.empty())
+	{
+		std::vector<int> v;
+		for (int i = 0; i < n; ++i)
+			if (ok[i] && hasFavActor(m_lib.items[i]))
+				v.push_back(i);
+		std::stable_sort(v.begin(), v.end(), byReleaseDesc);
+		addRow(L"즐겨찾기 배우 신작", L"즐겨찾기한 배우의 최신 발매작", v, releaseExtra);
+	}
+
+	// 4) 다시 보기 좋은 영상 (키는 예전 그대로 toprated): 별점 4점 이상이면서 마지막 재생이 30일 넘게 지났거나 재생 기록이 없는 영상, 별점 높은 순
+	//  (별점은 보고 나서 매기므로 "별점 높은데 안 본 영상"은 다른 데서 봤을 가능성이 커서 "다시 보기"로)
+	rowKey = L"toprated";
+	if (rowOn.count(rowKey))
+	{
+		const CString cutoff = fileDate(nowU - kDay * 30);
+		std::vector<int> v;
+		for (int i = 0; i < n; ++i)
+		{
+			const VideoItem& it = m_lib.items[i];
+			if (ok[i] && it.rating >= 8 && (it.lastPlayed.IsEmpty() || it.lastPlayed.Left(10) < cutoff))
+				v.push_back(i);
+		}
+		std::stable_sort(v.begin(), v.end(), [&](int a, int b)
+		{
+			if (m_lib.items[a].rating != m_lib.items[b].rating)
+				return m_lib.items[a].rating > m_lib.items[b].rating;
+			return m_lib.items[a].lastPlayed < m_lib.items[b].lastPlayed;   // 같은 별점이면 오래 안 본 순
+		});
+		addRow(L"다시 보기 좋은 영상", L"별점 4점 이상 · 마지막 재생 30일 넘게 (또는 기록 없음)", v, [this](CHomeView::Card& c, int i)
+		{
+			const CString& lp = m_lib.items[i].lastPlayed;
+			c.extra = lp.IsEmpty() ? CString(L"기록 없음") : lp.Left(10);
+		});
+	}
+
+	// 5) 오랫동안 안 본 영상: 본 적은 있지만 마지막 재생이 30일 넘게 지난 영상, 오래된 순
+	//  별점 4점 이상은 [다시 보기 좋은 영상] 줄에 (그 줄이 켜져 있을 때 - 겹치지 않게)
+	rowKey = L"longago";
+	if (rowOn.count(rowKey))
+	{
+		const CString cutoff = fileDate(nowU - kDay * 30);
+		const bool rewatchOn = rowOn.count(L"toprated") != 0;
+		std::vector<int> v;
+		for (int i = 0; i < n; ++i)
+		{
+			const VideoItem& it = m_lib.items[i];
+			if (ok[i] && it.playCount > 0 && !it.lastPlayed.IsEmpty() && it.lastPlayed.Left(10) < cutoff && !(rewatchOn && it.rating >= 8))
+				v.push_back(i);
+		}
+		std::stable_sort(v.begin(), v.end(), [this](int a, int b) { return m_lib.items[a].lastPlayed < m_lib.items[b].lastPlayed; });
+		addRow(L"오랫동안 안 본 영상", L"마지막 재생이 오래된 순 (30일 넘게)", v, [this](CHomeView::Card& c, int i) { c.extra = m_lib.items[i].lastPlayed.Left(10); });
+	}
+
+	// 6) 자주 본 영상: 2번 넘게 본 영상, 재생 횟수 많은 순
+	rowKey = L"frequent";
+	if (rowOn.count(rowKey))
+	{
+		std::vector<int> v;
+		for (int i = 0; i < n; ++i)
+			if (ok[i] && m_lib.items[i].playCount >= 2)
+				v.push_back(i);
+		std::stable_sort(v.begin(), v.end(), [this](int a, int b)
+		{
+			if (m_lib.items[a].playCount != m_lib.items[b].playCount)
+				return m_lib.items[a].playCount > m_lib.items[b].playCount;
+			return m_lib.items[a].lastPlayed > m_lib.items[b].lastPlayed;
+		});
+		addRow(L"자주 본 영상", L"재생 횟수가 많은 순", v, [this](CHomeView::Card& c, int i) { c.extra = m_lib.items[i].lastPlayed.Left(10); });
+	}
+
+	// 7) 즐겨찾기 태그 · 컬렉션마다 한 줄 (합쳐 6줄까지), 발매일 최신 순
+	rowKey = L"favtags";
+	if (rowOn.count(rowKey))
+	{
+		int extraRows = 0;
+		for (const NamedInfo& t : m_lib.tagInfos)
+		{
+			if (!t.favorite || t.name.IsEmpty() || extraRows >= 6)
+				continue;
+			std::vector<int> v;
+			for (int i = 0; i < n; ++i)
+			{
+				if (!ok[i])
+					continue;
+				for (const CString& tag : HomeSplitNames(m_lib.items[i].tags))
+					if (tag.CompareNoCase(t.name) == 0)
+					{
+						v.push_back(i);
+						break;
+					}
+			}
+			if (v.empty())
+				continue;
+			std::stable_sort(v.begin(), v.end(), byReleaseDesc);
+			addRow(L"태그: " + t.name, L"즐겨찾기한 태그", v, releaseExtra);
+			++extraRows;
+		}
+		for (const NamedInfo& col : m_lib.collectionInfos)
+		{
+			if (!col.favorite || col.name.IsEmpty() || extraRows >= 6)
+				continue;
+			std::vector<int> v;
+			for (int i = 0; i < n; ++i)
+				if (ok[i] && m_lib.InCollection(m_lib.items[i], col.name))
+					v.push_back(i);
+			if (v.empty())
+				continue;
+			std::stable_sort(v.begin(), v.end(), byReleaseDesc);
+			addRow(L"컬렉션: " + col.name, L"즐겨찾기한 컬렉션", v, releaseExtra);
+			++extraRows;
+		}
+	}
+
+	// 8) 랜덤 추천: 홈을 열 때마다 바뀜
+	rowKey = L"random";
+	if (rowOn.count(rowKey))
+	{
+		std::vector<int> v;
+		for (int i = 0; i < n; ++i)
+			if (ok[i])
+				v.push_back(i);
+		std::mt19937 rng(m_homeSeed);
+		std::shuffle(v.begin(), v.end(), rng);
+		if (v.size() > kMax)
+			v.resize(kMax);
+		addRow(L"랜덤 추천", L"홈을 열 때마다 바뀜", v, releaseExtra);
+	}
+
+	// 설정 순서대로 모음
+	std::vector<CHomeView::Row> rows;
+	for (const HomeConfig::RowSetting& rs : rowSettings)
+	{
+		auto it = rowsByKey.find(rs.key);
+		if (it != rowsByKey.end())
+			for (CHomeView::Row& r : it->second)
+				rows.push_back(std::move(r));
+	}
+
+	// 한눈에 보기 (설정 [홈]에서 끌 수 있음)
+	std::vector<CHomeView::Stat> stats;
+	if (n > 0 && HomeConfig::Stats())
+	{
+		int pending = 0, unplayed = 0, thisMonth = 0, lastMonth = 0;
+		CString ym, pym;
+		ym.Format(L"%04d-%02d", nowSt.wYear, nowSt.wMonth);
+		{
+			int py = nowSt.wYear, pm = nowSt.wMonth - 1;
+			if (pm == 0)
+			{
+				pm = 12;
+				--py;
+			}
+			pym.Format(L"%04d-%02d", py, pm);
+		}
+		for (const VideoItem& v : m_lib.items)
+		{
+			if (v.pending)
+				++pending;
+			if (v.playCount == 0)
+				++unplayed;
+			const CString m = v.lastPlayed.Left(7);
+			if (m == ym)
+				++thisMonth;
+			else if (m == pym)
+				++lastMonth;
+		}
+		CHomeView::Stat s;
+		s.label = L"전체 영상";
+		s.value.Format(L"%d편", n);
+		if (pending > 0)
+			s.sub.Format(L"임시 항목 %d개 포함", pending);
+		else
+			s.sub.Format(L"등록 폴더 %d개", static_cast<int>(m_lib.folders.size()));
+		stats.push_back(s);
+
+		s = CHomeView::Stat();
+		s.label = L"안 본 영상";
+		s.value.Format(L"%d편", unplayed);
+		s.sub.Format(L"전체의 %d%%", unplayed * 100 / n);
+		stats.push_back(s);
+
+		s = CHomeView::Stat();
+		s.label = L"이번 달 본 영상";
+		s.value.Format(L"%d편", thisMonth);
+		s.sub.Format(L"지난달 %d편 (마지막 재생 기준)", lastMonth);
+		stats.push_back(s);
+
+		// 등록 폴더가 있는 디스크의 남은 공간 합계 (같은 디스크는 한 번만)
+		std::set<CString> vols;
+		ULONGLONG freeSum = 0, totalSum = 0;
+		int disks = 0;
+		for (const CString& f : m_lib.folders)
+		{
+			wchar_t vol[MAX_PATH] = {};
+			if (!::GetVolumePathNameW(f, vol, MAX_PATH))
+				continue;
+			CString key(vol);
+			key.MakeLower();
+			if (!vols.insert(key).second)
+				continue;
+			ULARGE_INTEGER fr = {}, tot = {};
+			if (::GetDiskFreeSpaceExW(vol, &fr, &tot, nullptr))
+			{
+				freeSum += fr.QuadPart;
+				totalSum += tot.QuadPart;
+				++disks;
+			}
+		}
+		s = CHomeView::Stat();
+		s.label = L"남은 저장 공간";
+		s.value = disks > 0 ? HomeBytesText(freeSum) : CString(L"-");
+		s.sub.Format(L"등록 폴더 디스크 %d개 · 전체 %s", disks, static_cast<LPCWSTR>(HomeBytesText(totalSum)));
+		stats.push_back(s);
+	}
+
+	// 배너 (오늘의 추천 - 설정 [홈]에서 끌 수 있음)
+	CHomeView::Hero hero;
+	if (HomeConfig::Hero())
+	{
+		if (m_homeHero < 0 || m_homeHero >= n || !ok[m_homeHero])
+			PickHomeHero(false);
+		hero = MakeHomeHero(m_homeHero);
+	}
+	m_homeView.SetHeroStyle(HomeConfig::HeroStyle());
+	m_homeView.SetHeroOverlay(HomeConfig::HeroOverlay());
+	m_homeView.SetRowStyle(HomeConfig::RowStyle());
+	m_homeView.SetData(std::move(hero), std::move(rows), std::move(stats), resetScroll);
+	m_homeView.SetHeroPreview(HomeConfig::Hero() ? HomeHeroPreviewFile() : CString());
+}
+
+CString CRuliTissueDlg::HomeHeroPreviewFile() const
+{
+	if (!HomeConfig::HeroPreview() || m_homeHero < 0 || m_homeHero >= static_cast<int>(m_lib.items.size()) || IsItemOffline(m_homeHero))
+		return CString();
+	const CString file = PreviewFileOf(m_homeHero);
+	return ::PathFileExistsW(file) ? file : CString();
+}
+
+void CRuliTissueDlg::PlayFromHome(int idx)
+{
+	if (idx < 0 || idx >= static_cast<int>(m_lib.items.size()) || IsItemOffline(idx))
+		return;
+	const CString path = m_lib.items[idx].path;
+	if (!::PathFileExistsW(path))
+	{
+		AfxMessageBox(L"파일이 존재하지 않습니다.\n[새로고침]으로 목록을 갱신하세요.", MB_ICONWARNING);
+		return;
+	}
+	if (BuiltinPlayerEnabled() && CMpvPlayer::Available())
+	{
+		// 내장 플레이어: 영상 탭에서 그 영상을 고르고(오른쪽 상세 = 그 영상) 재생 → [◀ 목록] · Esc 로 홈으로
+		ShowHome(false);
+		GoToVideoPath(path);
+		m_homeReturn = true;
+		EnterPlayer(idx);
+		return;
+	}
+	OpenExternal(idx);
+	BuildHomeData(false);   // 재생 기록 반영 (자주 본 영상 · 안 본 영상 수)
+}
+
+void CRuliTissueDlg::HomeContextMenu(int idx, CPoint screen)
+{
+	enum { C_PLAY = 1, C_DETAIL, C_EXPLORER, C_REFRESH };
+	const bool valid = idx >= 0 && idx < static_cast<int>(m_lib.items.size());
+	const UINT ro = (valid && IsItemOffline(idx)) ? MF_GRAYED : 0;
+	CMenu menu;
+	menu.CreatePopupMenu();
+	if (valid)
+	{
+		menu.AppendMenu(MF_STRING | ro, C_PLAY, L"재생");
+		menu.AppendMenu(MF_STRING, C_DETAIL, L"영상 탭에서 보기");
+		menu.AppendMenu(MF_STRING | ro, C_EXPLORER, L"탐색기에서 보기");
+		menu.AppendMenu(MF_SEPARATOR);
+	}
+	menu.AppendMenu(MF_STRING, C_REFRESH, L"홈 새로 고침 (F5)");
+	const UINT cmd = DarkMenu::Track(menu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD | TPM_NONOTIFY, screen.x, screen.y, this);
+	switch (cmd)
+	{
+	case C_PLAY:     PlayFromHome(idx); break;
+	case C_DETAIL:   GoToVideoPath(m_lib.items[idx].path); break;
+	case C_EXPLORER: HomeSelectInExplorer(m_hWnd, m_lib.items[idx].path); break;
+	case C_REFRESH:  BuildHomeData(false); break;
 	}
 }
 
@@ -17332,6 +18463,7 @@ void CRuliTissueDlg::ToggleCollectionFavorite(const CString& name)
 
 void CRuliTissueDlg::DrawCollectionCover(CDC* dc, const CString& name, const CRect& area, COLORREF back)
 {
+	UNREFERENCED_PARAMETER(back);   // 예전 읽는 중 흐린 아이콘 색 (지금은 점 세 개 물결)
 	// 컬렉션 고유 커버 이미지 → 없으면 대표 영상(컬렉션에 처음 들어 있는 영상)의 커버 → 없거나 읽는 중이면 컬렉션 아이콘
 	const int ci = m_lib.FindCollection(name);
 	if (ci >= 0 && !m_lib.collectionInfos[ci].image.IsEmpty())
@@ -17367,8 +18499,8 @@ void CRuliTissueDlg::DrawCollectionCover(CDC* dc, const CString& name, const CRe
 		}
 		if (loading)
 		{
-			const COLORREF dim = RGB((255 * 45 + GetRValue(back) * 55) / 100, (255 * 45 + GetGValue(back) * 55) / 100, (255 * 45 + GetBValue(back) * 55) / 100);
-			VectorIcon::Collection(dc, area, dim, 0.55);   // 읽는 중: 흐린 아이콘
+			VectorIcon::LoadingDots(dc, area, RGB(0xA8, 0xB4, 0xBC));   // 읽는 중: 점 세 개 물결
+			NoteCoverLoading(it->second);
 			return;
 		}
 	}
@@ -17622,6 +18754,12 @@ void CRuliTissueDlg::ApplyColors()
 				m_modeButtons[i].SetIcon(CDarkButton::ICON_COLLECTION);   // [겹친 화면 컬렉션]
 		}
 	}
+	if (m_homeButton.GetSafeHwnd() || m_homeButton.Attach(IDC_BTN_HOME, this))
+	{
+		m_homeButton.SetColors(kButtonColor, RGB(255, 255, 255), kBackColor);
+		m_homeButton.SetToggle(kComboColor, TCOL(TC_TOGGLETEXT));
+		m_homeButton.SetIcon(CDarkButton::ICON_HOME);   // [집 홈]
+	}
 	UpdateModeButtons();
 
 	// 페이지 버튼: 지금 페이지는 파란색, 나머지는 회색 (토글)
@@ -17662,6 +18800,7 @@ void CRuliTissueDlg::CreateScrollBars()
 		{ &m_yearView,  false, CDarkScrollBar::TARGET_GRID },
 		{ &m_studioTree, true,  CDarkScrollBar::TARGET_GRID },  // 제작사 [계층] (세로 · 가로)
 		{ &m_studioTree, false, CDarkScrollBar::TARGET_GRID },
+		{ &m_homeView,  true,  CDarkScrollBar::TARGET_GRID },   // 홈 (세로) - m_scrollBars[13] (ApplyHomePane 에서 숨기지 않음)
 	};
 	for (size_t i = 0; i < _countof(targets) && i < _countof(m_scrollBars); ++i)
 	{
@@ -17677,8 +18816,10 @@ void CRuliTissueDlg::UpdateModeButtons()
 	for (int i = 0; i < MODE_COUNT; ++i)
 	{
 		if (m_modeButtons[i].GetSafeHwnd())
-			m_modeButtons[i].SetChecked(i == m_mode);
+			m_modeButtons[i].SetChecked(!m_homeOn && i == m_mode);   // 홈이 켜져 있으면 [홈]만 고른 상태
 	}
+	if (m_homeButton.GetSafeHwnd())
+		m_homeButton.SetChecked(m_homeOn);
 }
 
 void CRuliTissueDlg::SetNameRich(bool on)
@@ -18263,6 +19404,14 @@ void CRuliTissueDlg::UpdateGridPartOverlay()
 	}
 }
 
+void CRuliTissueDlg::DrawHomePopupCoverOverlay(CDC* dc, int item, const CRect& rc)
+{
+	// 홈 패키지 팝업 미리보기 재생 중: 재생 창이 커버의 별점 리본을 가리므로 위 글자 창에 다시 그림 (카드와 같은 자리 · 모양)
+	if (item < 0 || item >= static_cast<int>(m_lib.items.size()))
+		return;
+	DrawRatingRibbon(dc, rc, rc, DX(4), m_lib.items[item].rating, GetFont());
+}
+
 void CRuliTissueDlg::DrawGridHoverOverlay(CDC* dc)
 {
 	// [격자] 미리보기 재생 창 위 투명 글자 창: 분할 영상 파트 칸 + 왼쪽 위 체크 칸 (재생 창이 카드 그림을 가리므로 다시 그림)
@@ -18287,8 +19436,8 @@ void CRuliTissueDlg::HotCountBack(CDC* dc, CVideoGrid& grid, int left, int width
 {
 	// 카드 아래 집계(아이콘 + 숫자) 한 묶음: 마우스가 그 자리에 있으면 둥근 사각형 배경 (목록 마우스 오버 색)
 	//  [패키지] 팝업 카드를 그리는 중이면 팝업 기준 (마우스 좌표 · 영역)
-	CWnd* host = m_popupCardDraw ? static_cast<CWnd*>(&m_pkgPopup) : static_cast<CWnd*>(&grid);
-	if (!host->GetSafeHwnd() || !host->IsWindowVisible() || !CountHoverAllowed())
+	CWnd* host = m_popupHomeHost ? m_homeView.PopupWindow() : (m_popupCardDraw ? static_cast<CWnd*>(&m_pkgPopup) : static_cast<CWnd*>(&grid));   // 홈 패키지 팝업 카드는 그 팝업 기준
+	if (!host || !host->GetSafeHwnd() || !host->IsWindowVisible() || !CountHoverAllowed())
 		return;
 	if (lineH < 0) lineH = m_cardLine;
 	if (pad < 0) pad = m_cardPad;
@@ -18367,7 +19516,14 @@ bool CRuliTissueDlg::VideoCardCountZone(int g, const CRect& card, int which, CRe
 	const int row = GridRowOf(g);
 	if (row < 0 || row >= static_cast<int>(m_view.size()))
 		return false;
-	const VideoItem& v = m_lib.items[m_view[row]];
+	return VideoCardCountZoneItem(m_view[row], card, m_vcardH, which, zone);
+}
+
+bool CRuliTissueDlg::VideoCardCountZoneItem(int item, const CRect& card, int cardH, int which, CRect& zone)
+{
+	if (item < 0 || item >= static_cast<int>(m_lib.items.size()))
+		return false;
+	const VideoItem& v = m_lib.items[item];
 	const int tags = static_cast<int>(CVideoLibrary::SplitList(v.tags).size());
 	const int actors = static_cast<int>(CVideoLibrary::SplitList(v.actors).size());
 	const int drops = v.oCount;
@@ -18409,7 +19565,7 @@ bool CRuliTissueDlg::VideoCardCountZone(int g, const CRect& card, int which, CRe
 			sx += iconR * 2 + gapIcon + tw + gapGroup;
 		w = iconR * 2 + gapIcon + aw;
 	}
-	const int y = card.top + m_vcardH - m_cardPad - m_cardLine;   // 개수 줄 (카드 맨 아래 칸)
+	const int y = card.top + cardH - m_cardPad - m_cardLine;   // 개수 줄 (카드 맨 아래 칸)
 	zone = CRect(sx - DX(3), y - m_cardPad / 2, sx + w + DX(3), y + m_cardLine + m_cardPad / 2);
 	return true;
 }
@@ -18736,7 +19892,37 @@ void CRuliTissueDlg::CheckCastHover()
 			}
 		}
 	}
-	if (gridOk)
+	bool inHome = false;   // 홈 패키지 팝업 카드 아래 개수 자리 (영상 [패키지] 팝업과 같게)
+	if (!inPkg && m_homeOn && ::GetForegroundWindow() == GetSafeHwnd() && !inMenu)
+	{
+		const int hItem = m_homeView.PopupItem();
+		CWnd* hp = m_homeView.PopupWindow();
+		CRect pr;
+		if (hItem >= 0 && hp)
+			hp->GetWindowRect(&pr);
+		if (hItem >= 0 && hp && pr.PtInRect(cur))
+		{
+			CPoint pt = cur;
+			hp->ScreenToClient(&pt);
+			CRect card;
+			hp->GetClientRect(&card);
+			CRect zone;
+			if (VideoCardCountZoneItem(hItem, card, card.Height(), 1, zone) && zone.PtInRect(pt))
+				kind = 1;   // 배우 수
+			else if (VideoCardCountZoneItem(hItem, card, card.Height(), 0, zone) && zone.PtInRect(pt))
+				kind = 2;   // 태그 수
+			if (kind != 0)
+			{
+				item = hItem;
+				cardScreen = card;
+				zoneScreen = zone;
+				hp->ClientToScreen(&cardScreen);
+				hp->ClientToScreen(&zoneScreen);
+				inHome = true;
+			}
+		}
+	}
+	if (gridOk && !inHome)
 	{
 		CRect gr;
 		m_grid.GetWindowRect(&gr);
@@ -18769,7 +19955,12 @@ void CRuliTissueDlg::CheckCastHover()
 		// 개수 자리 배경 강조: 예전 카드 · 새 카드 다시 그림
 		if (!m_castCardRect.IsRectEmpty())
 		{
-			if (m_castInPkg)
+			if (m_castInHome)
+			{
+				if (CWnd* hp = m_homeView.PopupWindow())
+					hp->Invalidate(FALSE);   // 홈 패키지 팝업 카드
+			}
+			else if (m_castInPkg)
 			{
 				if (m_pkgPopup.GetSafeHwnd())
 					m_pkgPopup.Invalidate(FALSE);   // [패키지] 팝업 카드
@@ -18779,10 +19970,16 @@ void CRuliTissueDlg::CheckCastHover()
 		}
 		m_castCardRect.SetRectEmpty();
 		m_castInPkg = inPkg;
+		m_castInHome = inHome;
 		if (item >= 0)
 		{
 			m_castCardRect = cardScreen;
-			if (inPkg)
+			if (inHome)
+			{
+				if (CWnd* hp = m_homeView.PopupWindow())
+					hp->Invalidate(FALSE);
+			}
+			else if (inPkg)
 				m_pkgPopup.Invalidate(FALSE);
 			else
 			{
@@ -19022,6 +20219,22 @@ void CRuliTissueDlg::DrawWallPartZones(CDC* dc, int g, const CRect& card, int ho
 			const int n = static_cast<int>(pit->second.size());
 			const int hotPart = (hotPartIn != -2) ? hotPartIn : m_grid.HotPart() - 1;
 			const int selRow = GetSelectedRow();
+			int selPart = -1;
+			for (int pi = 0; pi < n; ++pi)
+				if (pit->second[pi] == selRow)
+					selPart = pi;
+			DrawPartZoneCells(dc, card, n, hotPart, selPart);
+		}
+	}
+}
+
+void CRuliTissueDlg::DrawPartZoneCells(CDC* dc, const CRect& card, int n, int hotPart, int selPart)
+{
+	// 파트 칸 n 개: 구분선 + 번호(그림자), 올라간 칸 흰 테두리, 고른 파트 아래 파란 줄 (영상 [격자] · [월 모드] · [패키지] 팝업 · 홈 팝업)
+	if (n <= 0 || card.IsRectEmpty())
+		return;
+	{
+		{
 			EnsureGdiPlus();
 			Gdiplus::Graphics gr(dc->GetSafeHdc());
 			gr.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAliasGridFit);
@@ -19057,7 +20270,7 @@ void CRuliTissueDlg::DrawWallPartZones(CDC* dc, int g, const CRect& card, int ho
 				Gdiplus::SolidBrush white(Gdiplus::Color(255, pi == hotPart ? 255 : 215, pi == hotPart ? 255 : 215, pi == hotPart ? 255 : 215));
 				gr.DrawString(num, -1, &font, shadow, &fmt, &black);
 				gr.DrawString(num, -1, &font, cell, &fmt, &white);
-				if (pi < static_cast<int>(pit->second.size()) && pit->second[pi] == selRow)
+				if (pi == selPart)
 				{
 					const int bh = (std::max)(2, DX(3));
 					dc->FillSolidRect(x0 + 2, card.bottom - bh - 1, x1 - x0 - 4, bh, kButtonColor);   // 고른 파트
@@ -20731,9 +21944,15 @@ void CRuliTissueDlg::OnNmCustomDrawList(NMHDR* pNMHDR, LRESULT* pResult)
 		}
 		else
 		{
-			// 읽는 중 / 이미지 없음: 어두운 칸 + 재생 아이콘
+			// 읽는 중: 어두운 칸 + 점 세 개 물결 / 이미지 없음: 어두운 칸 + 재생 아이콘
 			dc->FillSolidRect(rc, kThumbBackColor);
-			VectorIcon::Movie(dc, rc, loading ? RGB(0x5C, 0x6A, 0x74) : RGB(0xB0, 0xB8, 0xBE), 0.6);
+			if (loading)
+			{
+				VectorIcon::LoadingDots(dc, rc, RGB(0xA8, 0xB4, 0xBC), 1.3);
+				NoteCoverLoading(m_view[row]);
+			}
+			else
+				VectorIcon::Movie(dc, rc, RGB(0xB0, 0xB8, 0xBE), 0.6);
 		}
 		dc->RestoreDC(saved);
 		return;
@@ -21827,6 +23046,8 @@ void CRuliTissueDlg::OnBnClickedExportTxt()
 
 CString CRuliTissueDlg::HelpTopic() const
 {
+	if (m_homeOn)
+		return L"home";   // 홈 화면
 	switch (m_mode)
 	{
 	case MODE_ACTOR:      return m_drill.IsEmpty() ? L"actor" : L"actor-drill";

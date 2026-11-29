@@ -1125,4 +1125,46 @@ namespace VectorIcon
 			p.AddPie(4.0f, 1.5f, 18.0f, 18.0f, 270.0f, 90.0f);   // 떨어진 조각: 중심을 (+2.5, -2.5) 옮김
 		});
 	}
+
+	void Home(CDC* dc, const CRect& area, COLORREF col, double fill)
+	{
+		// 집: 지붕(삼각형) + 몸통 - 가운데 아래 문은 뚫음 (한 도형의 바깥선)
+		Paint(dc, area, fill, col, [](Gdiplus::GraphicsPath& p)
+		{
+			const Gdiplus::PointF pts[] = {
+				{ 12.0f, 2.0f }, { 23.0f, 11.8f }, { 20.0f, 11.8f }, { 20.0f, 22.0f }, { 14.6f, 22.0f }, { 14.6f, 15.5f },
+				{ 9.4f, 15.5f }, { 9.4f, 22.0f }, { 4.0f, 22.0f }, { 4.0f, 11.8f }, { 1.0f, 11.8f } };
+			p.AddPolygon(pts, 11);
+		});
+	}
+	void LoadingDots(CDC* dc, const CRect& area, COLORREF col, double fill)
+	{
+		if (area.IsRectEmpty())
+			return;
+		EnsureGdiPlus();
+		const double d = (std::min)(16.0, (std::max)(3.0, (std::min)(area.Width(), area.Height()) * 0.09 * fill));   // 점 지름
+		const double gap = d * 0.8;
+		const double total = d * 3 + gap * 2;
+		const double cx0 = area.left + (area.Width() - total) / 2.0 + d / 2.0;
+		const double cy = area.top + area.Height() / 2.0;
+		const double now = static_cast<double>(::GetTickCount64() % 1200) / 1200.0;   // 0 ~ 1 (1.2초 주기)
+
+		Gdiplus::Graphics g(dc->GetSafeHdc());
+		g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+		g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHighQuality);
+		for (int i = 0; i < 3; ++i)
+		{
+			// 점마다 0.2초씩 늦게: 주기의 0 ~ 40% 밝아짐, 40 ~ 80% 어두워짐, 나머지는 쉼
+			double ph = now - i / 6.0;
+			if (ph < 0.0)
+				ph += 1.0;
+			double k = (ph < 0.4) ? ph / 0.4 : ((ph < 0.8) ? (0.8 - ph) / 0.4 : 0.0);
+			k = k * k * (3.0 - 2.0 * k);   // 부드럽게
+			const double alpha = 0.25 + 0.75 * k;
+			const double r = d * (0.8 + 0.2 * k) / 2.0;
+			const double cx = cx0 + i * (d + gap);
+			Gdiplus::SolidBrush brush(Gdiplus::Color(static_cast<BYTE>(alpha * 255.0 + 0.5), GetRValue(col), GetGValue(col), GetBValue(col)));
+			g.FillEllipse(&brush, static_cast<Gdiplus::REAL>(cx - r), static_cast<Gdiplus::REAL>(cy - r), static_cast<Gdiplus::REAL>(r * 2), static_cast<Gdiplus::REAL>(r * 2));
+		}
+	}
 }

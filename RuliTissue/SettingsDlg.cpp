@@ -40,6 +40,13 @@ BEGIN_MESSAGE_MAP(CSettingsDlg, CDialogEx)
 	ON_BN_CLICKED(IDC_SET_TAB4, &CSettingsDlg::OnTab4)
 	ON_BN_CLICKED(IDC_SET_TAB5, &CSettingsDlg::OnTab5)
 	ON_BN_CLICKED(IDC_SET_TAB6, &CSettingsDlg::OnTab6)
+	ON_BN_CLICKED(IDC_SET_TAB7, &CSettingsDlg::OnTab7)
+	ON_NOTIFY(LVN_ITEMCHANGED, IDC_SET_HOME_ROWS, &CSettingsDlg::OnHomeRowChanged)
+	ON_BN_CLICKED(IDC_SET_HOME_UP, &CSettingsDlg::OnBnClickedHomeUp)
+	ON_BN_CLICKED(IDC_SET_HOME_DOWN, &CSettingsDlg::OnBnClickedHomeDown)
+	ON_BN_CLICKED(IDC_SET_HOME_RESET, &CSettingsDlg::OnBnClickedHomeReset)
+	ON_BN_CLICKED(IDC_SET_HOME_HERO, &CSettingsDlg::OnHomeHeroCheck)
+	ON_CBN_SELCHANGE(IDC_SET_HOME_HERO_STYLE, &CSettingsDlg::OnHomeHeroCheck)
 	ON_NOTIFY(LVN_ITEMCHANGED, IDC_SET_PLUGIN_LIST, &CSettingsDlg::OnPluginItemChanged)
 	ON_BN_CLICKED(IDC_SET_PLUGIN_FOLDER, &CSettingsDlg::OnBnClickedPluginFolder)
 	ON_BN_CLICKED(IDC_SET_PLUGIN_RELOAD, &CSettingsDlg::OnBnClickedPluginReload)
@@ -175,17 +182,13 @@ void CThemePreview::OnPaint()
 	dc.SelectObject(oldBmp);
 }
 
-namespace
-{
-	int g_lastSettingsPage = 0;   // 마지막으로 본 탭 (프로그램 실행 중에만 기억)
-}
-
 BOOL CSettingsDlg::OnInitDialog()
 {
 	CDialogEx::OnInitDialog();
 	m_pluginList.SubclassDlgItem(IDC_SET_PLUGIN_LIST, this);   // 테마 적용 전에 (목록 머리글도 어두운 색으로)
+	m_homeRows.SubclassDlgItem(IDC_SET_HOME_ROWS, this);
 	// 탭 버튼: 토글 (선택 = 강조색, 나머지 = 콤보 색) - 테마 적용 전에 연결
-	const UINT tabIds[kPages] = { IDC_SET_TAB1, IDC_SET_TAB2, IDC_SET_TAB3, IDC_SET_TAB4, IDC_SET_TAB5, IDC_SET_TAB6 };
+	const UINT tabIds[kPages] = { IDC_SET_TAB1, IDC_SET_TAB2, IDC_SET_TAB3, IDC_SET_TAB4, IDC_SET_TAB5, IDC_SET_TAB6, IDC_SET_TAB7 };
 	for (int i = 0; i < kPages; ++i)
 	{
 		if (m_tabs[i].Attach(tabIds[i], this))
@@ -203,7 +206,7 @@ BOOL CSettingsDlg::OnInitDialog()
 		for (CWnd* w = GetWindow(GW_CHILD); w; w = w->GetWindow(GW_HWNDNEXT))
 		{
 			const UINT id = static_cast<UINT>(w->GetDlgCtrlID());
-			if (id == IDOK || id == IDCANCEL || (id >= IDC_SET_TAB1 && id <= IDC_SET_TAB4) || id == IDC_SET_TAB5 || id == IDC_SET_TAB6)
+			if (id == IDOK || id == IDCANCEL || (id >= IDC_SET_TAB1 && id <= IDC_SET_TAB4) || id == IDC_SET_TAB5 || id == IDC_SET_TAB6 || id == IDC_SET_TAB7)
 				continue;
 			CRect r;
 			w->GetWindowRect(&r);
@@ -314,7 +317,37 @@ BOOL CSettingsDlg::OnInitDialog()
 		FillPlugins();
 	}
 
-	ShowPage(m_startPage >= 0 ? m_startPage : g_lastSettingsPage);
+	{
+		// [홈] 탭
+		CheckDlgButton(IDC_SET_HOME_HERO, HomeConfig::Hero() ? BST_CHECKED : BST_UNCHECKED);
+		CheckDlgButton(IDC_SET_HOME_STATS, HomeConfig::Stats() ? BST_CHECKED : BST_UNCHECKED);
+		if (CComboBox* combo = static_cast<CComboBox*>(GetDlgItem(IDC_SET_HOME_HERO_STYLE)))
+		{
+			combo->AddString(L"기본 (글자 · 커버)");
+			combo->AddString(L"큰 이미지 (폭 가득)");
+			combo->SetCurSel(HomeConfig::HeroStyle());
+		}
+		CheckDlgButton(IDC_SET_HOME_HERO_PREVIEW, HomeConfig::HeroPreview() ? BST_CHECKED : BST_UNCHECKED);
+		CheckDlgButton(IDC_SET_HOME_HERO_OVERLAY, HomeConfig::HeroOverlay() ? BST_CHECKED : BST_UNCHECKED);
+		if (CComboBox* combo = static_cast<CComboBox*>(GetDlgItem(IDC_SET_HOME_ROW_STYLE)))
+		{
+			combo->AddString(L"가로 카드");
+			combo->AddString(L"패키지 (세로)");
+			combo->SetCurSel(HomeConfig::RowStyle());
+		}
+		OnHomeHeroCheck();
+		SetDlgItemInt(IDC_SET_HOME_CARDS, static_cast<UINT>(HomeConfig::Cards()), FALSE);
+		if (CEdit* e = static_cast<CEdit*>(GetDlgItem(IDC_SET_HOME_CARDS)))
+			e->SetLimitText(3);
+		m_homeRows.SetExtendedStyle(LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_CHECKBOXES);
+		CRect lr;
+		m_homeRows.GetClientRect(&lr);
+		m_homeRows.InsertColumn(0, L"줄", LVCFMT_LEFT, (std::max)(100, static_cast<int>(lr.Width()) - ::GetSystemMetrics(SM_CXVSCROLL)));
+		m_homeRowSet = HomeConfig::LoadRows();
+		FillHomeRows(0);
+	}
+
+	ShowPage(m_startPage >= 0 ? m_startPage : 6);   // 열면 늘 첫 탭 [홈] (페이지 6 - 탭 버튼 맨 왼쪽), 마지막 탭은 기억하지 않음
 	UpdatePreviewButtons();
 	SetTimer(1, 300, nullptr);   // [만들기 중단] 활성 상태 (미리보기를 만드는 중일 때만)
 	return TRUE;
@@ -341,7 +374,6 @@ void CSettingsDlg::OnTimer(UINT_PTR nIDEvent)
 void CSettingsDlg::ShowPage(int page)
 {
 	m_page = (std::max)(0, (std::min)(kPages - 1, page));
-	g_lastSettingsPage = m_page;
 	for (int i = 0; i < kPages; ++i)
 		if (m_tabs[i].GetSafeHwnd())
 			m_tabs[i].SetChecked(i == m_page);
@@ -487,6 +519,29 @@ void CSettingsDlg::OnOK()
 		}
 		m_shotCols = cols;
 	}
+	{
+		// [홈] 줄마다 카드 수
+		BOOL ok = FALSE;
+		const int cards = static_cast<int>(GetDlgItemInt(IDC_SET_HOME_CARDS, &ok, FALSE));
+		if (!ok || cards < HomeConfig::kCardsMin || cards > HomeConfig::kCardsMax)
+		{
+			AfxMessageBox(L"홈 줄마다 카드 수는 5 ~ 100 사이로 입력하세요.", MB_ICONWARNING);
+			PageOfCtrl(IDC_SET_HOME_CARDS);
+			GetDlgItem(IDC_SET_HOME_CARDS)->SetFocus();
+			return;
+		}
+		ReadHomeChecks();
+		HomeConfig::SaveRows(m_homeRowSet);
+		HomeConfig::SetHero(IsDlgButtonChecked(IDC_SET_HOME_HERO) == BST_CHECKED);
+		if (CComboBox* combo = static_cast<CComboBox*>(GetDlgItem(IDC_SET_HOME_HERO_STYLE)))
+			HomeConfig::SetHeroStyle((std::max)(0, combo->GetCurSel()));
+		HomeConfig::SetHeroPreview(IsDlgButtonChecked(IDC_SET_HOME_HERO_PREVIEW) == BST_CHECKED);
+		HomeConfig::SetHeroOverlay(IsDlgButtonChecked(IDC_SET_HOME_HERO_OVERLAY) == BST_CHECKED);
+		if (CComboBox* combo = static_cast<CComboBox*>(GetDlgItem(IDC_SET_HOME_ROW_STYLE)))
+			HomeConfig::SetRowStyle((std::max)(0, combo->GetCurSel()));
+		HomeConfig::SetStats(IsDlgButtonChecked(IDC_SET_HOME_STATS) == BST_CHECKED);
+		HomeConfig::SetCards(cards);
+	}
 	if (CComboBox* combo = static_cast<CComboBox*>(GetDlgItem(IDC_SET_THEME)))
 		if (combo->GetCurSel() >= 0)
 			m_themeIndex = combo->GetCurSel();
@@ -562,6 +617,117 @@ void CSettingsDlg::UpdatePreviewQuality()
 	// 소리 포함은 [기본] 품질에서만
 	if (CWnd* a = GetDlgItem(IDC_SET_PREVIEW_AUDIO))
 		a->EnableWindow(IsDlgButtonChecked(IDC_SET_PREVIEW_STD) == BST_CHECKED);
+}
+
+// ---------------------------------------------------------------------------
+// [홈] 탭
+
+void CSettingsDlg::FillHomeRows(int select)
+{
+	m_homeFilling = true;
+	m_homeRows.SetRedraw(FALSE);
+	m_homeRows.DeleteAllItems();
+	for (size_t i = 0; i < m_homeRowSet.size(); ++i)
+	{
+		const int d = HomeConfig::Find(m_homeRowSet[i].key);
+		const int row = m_homeRows.InsertItem(static_cast<int>(i), d >= 0 ? CString(HomeConfig::Def(d).name) : m_homeRowSet[i].key);
+		m_homeRows.SetCheck(row, m_homeRowSet[i].on ? TRUE : FALSE);
+	}
+	const int n = static_cast<int>(m_homeRowSet.size());
+	if (n > 0)
+	{
+		select = (std::max)(0, (std::min)(n - 1, select));
+		m_homeRows.SetItemState(select, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+		m_homeRows.EnsureVisible(select, FALSE);
+	}
+	m_homeRows.SetRedraw(TRUE);
+	m_homeRows.Invalidate();
+	m_homeFilling = false;
+	UpdateHomeDesc();
+}
+
+void CSettingsDlg::ReadHomeChecks()
+{
+	for (int i = 0; i < m_homeRows.GetItemCount() && i < static_cast<int>(m_homeRowSet.size()); ++i)
+		m_homeRowSet[i].on = m_homeRows.GetCheck(i) != FALSE;
+}
+
+void CSettingsDlg::UpdateHomeDesc()
+{
+	const int row = m_homeRows.GetNextItem(-1, LVNI_SELECTED);
+	const int n = static_cast<int>(m_homeRowSet.size());
+	CString t;
+	if (row >= 0 && row < n)
+	{
+		const int d = HomeConfig::Find(m_homeRowSet[row].key);
+		if (d >= 0)
+			t = HomeConfig::Def(d).desc;
+	}
+	SetDlgItemText(IDC_SET_HOME_DESC, t);
+	if (CWnd* w = GetDlgItem(IDC_SET_HOME_UP))
+		w->EnableWindow(row > 0);
+	if (CWnd* w = GetDlgItem(IDC_SET_HOME_DOWN))
+		w->EnableWindow(row >= 0 && row < n - 1);
+}
+
+void CSettingsDlg::OnHomeRowChanged(NMHDR* pNMHDR, LRESULT* pResult)
+{
+	*pResult = 0;
+	if (m_homeFilling)
+		return;
+	const NMLISTVIEW* nm = reinterpret_cast<const NMLISTVIEW*>(pNMHDR);
+	if (nm->uChanged & LVIF_STATE)
+		UpdateHomeDesc();
+}
+
+void CSettingsDlg::OnBnClickedHomeUp()
+{
+	const int row = m_homeRows.GetNextItem(-1, LVNI_SELECTED);
+	if (row <= 0 || row >= static_cast<int>(m_homeRowSet.size()))
+		return;
+	ReadHomeChecks();
+	std::swap(m_homeRowSet[row], m_homeRowSet[row - 1]);
+	FillHomeRows(row - 1);
+	m_homeRows.SetFocus();
+}
+
+void CSettingsDlg::OnBnClickedHomeDown()
+{
+	const int row = m_homeRows.GetNextItem(-1, LVNI_SELECTED);
+	if (row < 0 || row + 1 >= static_cast<int>(m_homeRowSet.size()))
+		return;
+	ReadHomeChecks();
+	std::swap(m_homeRowSet[row], m_homeRowSet[row + 1]);
+	FillHomeRows(row + 1);
+	m_homeRows.SetFocus();
+}
+
+void CSettingsDlg::OnHomeHeroCheck()
+{
+	const bool on = IsDlgButtonChecked(IDC_SET_HOME_HERO) == BST_CHECKED;
+	for (UINT id : { IDC_SET_HOME_HERO_STYLE, IDC_SET_HOME_HERO_PREVIEW })
+		if (CWnd* w = GetDlgItem(id))
+			w->EnableWindow(on);
+	// [설명을 이미지 위에 겹쳐 표시]: 큰 이미지 모양에서만
+	const CComboBox* combo = static_cast<CComboBox*>(GetDlgItem(IDC_SET_HOME_HERO_STYLE));
+	if (CWnd* w = GetDlgItem(IDC_SET_HOME_HERO_OVERLAY))
+		w->EnableWindow(on && combo && combo->GetCurSel() == 1);
+}
+
+void CSettingsDlg::OnBnClickedHomeReset()
+{
+	m_homeRowSet = HomeConfig::DefaultRows();
+	FillHomeRows(0);
+	CheckDlgButton(IDC_SET_HOME_HERO, BST_CHECKED);
+	CheckDlgButton(IDC_SET_HOME_STATS, BST_CHECKED);
+	if (CComboBox* combo = static_cast<CComboBox*>(GetDlgItem(IDC_SET_HOME_HERO_STYLE)))
+		combo->SetCurSel(1);   // 큰 이미지
+	CheckDlgButton(IDC_SET_HOME_HERO_PREVIEW, BST_CHECKED);
+	CheckDlgButton(IDC_SET_HOME_HERO_OVERLAY, BST_CHECKED);
+	if (CComboBox* combo = static_cast<CComboBox*>(GetDlgItem(IDC_SET_HOME_ROW_STYLE)))
+		combo->SetCurSel(1);   // 패키지 (세로)
+	OnHomeHeroCheck();
+	SetDlgItemInt(IDC_SET_HOME_CARDS, static_cast<UINT>(HomeConfig::kCardsDefault), FALSE);
 }
 
 void CSettingsDlg::FillPlugins()
