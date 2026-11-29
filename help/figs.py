@@ -901,3 +901,99 @@ def fig_home():
     for n, (cx, cy) in enumerate([(12, 66), (14, 200), (220, 246), (256, 296), (878, 104), (826, 366), (47, 385), (px, py)], 1):
         s.call(cx, cy, n)
     return s.render()
+
+
+def fig_storage():
+    # 저장 공간 창: 폴더별 보기 (위) + 배우별 보기 (아래 작은 그림)
+    s = Svg(900, 470, '저장 공간 창')
+    s.window(0, 0, 900, 470, '저장 공간')
+    s.button(12, 36, 64, '다시 스캔', COMBO)
+    s.circle(92, 46, 5, ACC)
+    s.text(102, 50, '폴더별', 11, TEXT)
+    s.circle(150, 46, 5, 'none', SUB, 1.2)
+    s.text(160, 50, '배우별', 11, TEXT)
+    s.rect(210, 40, 11, 11, 'none', SUB, r=2)
+    s.text(226, 50, '흩어진 배우만', 11, SUB)
+    s.text(320, 50, '더블클릭 = 펼치기 · 재생, 오른쪽 클릭 = 메뉴, 끌어다 놓기 = 옮기기, 열 머리글 = 정렬', 9, SUB2)
+    s.button(824, 36, 64, '닫기', COMBO)
+    # 열 머리글
+    cols = [('이름', 12, 250), ('크기 ▼', 262, 70), ('% 상위', 332, 110), ('파일', 442, 50), ('폴더', 492, 46),
+            ('영상', 538, 46), ('미등록', 584, 52), ('안 본 영상', 636, 66), ('재생', 702, 46), ('마지막 재생', 748, 80), ('별점', 828, 60)]
+    s.rect(12, 64, 876, 20, COMBO, r=0)
+    for t, x, w in cols:
+        s.text(x + 6, 78, t, 10, TEXT, weight='bold')
+        s.line(x + w, 64, x + w, 84, EDGE)
+    rows = [
+        (0, '▼', 'D:\\영상', '1.82 TB', 100, '4,210', '312', '1,904', '12', '1,320', '3,880', '2026-11-28', '★ 3.6', 'F'),
+        (1, '▼', '배우 A', '412 GB', 23, '820', '64', '402', '0', '210', '1,104', '2026-11-27', '★ 4.1', 'F'),
+        (2, '', '[2024-05-01] ABC-123.mp4', '6.2 GB', 2, '', '', '', '', '', '3', '2026-11-20', '★ 4.5', 'V'),
+        (2, '', '[2024-04-12] ABC-098.mp4', '5.8 GB', 1, '', '', '', '', '', '0', '', '', 'V'),
+        (1, '▶', '배우 B', '388 GB', 21, '702', '51', '366', '4', '188', '920', '2026-11-25', '★ 3.9', 'F'),
+        (1, '▶', '배우 C', '301 GB', 17, '544', '40', '290', '0', '130', '611', '2026-11-19', '★ 3.2', 'F'),
+        (0, '▶', 'E:\\보관', '3.10 TB', 100, '6,880', '510', '3,012', '0', '2,104', '5,211', '2026-11-22', '★ 3.4', 'F'),
+    ]
+    y = 86
+    for i, (lv, arrow, name, size, pct, files, dirs, vids, unreg, unw, plays, last, rate, kind) in enumerate(rows):
+        s.rect(12, y, 876, 20, ACC if i == 2 else ('#1D272E' if i % 2 else BACK), r=0, op=1 if i == 2 else 1)
+        x = 18 + lv * 16
+        if arrow:
+            s.text(x, y + 14, arrow, 9, SUB)
+        ix = x + 12
+        if kind == 'F':
+            s.path(f'M{ix},{y + 6} l5,0 l2,2 l7,0 l0,8 l-14,0 Z', GOLD)
+        else:
+            s.rect(ix, y + 5, 14, 10, BLUE, r=2)
+        s.text(ix + 20, y + 14, name, 10, TEXT)
+        s.text(326, y + 14, size, 10, TEXT, 'end')
+        s.rect(338, y + 6, 98, 8, EDIT, r=1)
+        s.rect(338, y + 6, 98 * pct / 100, 8, ACC if i != 2 else TEXT, r=1)
+        for val, x2 in ((files, 486), (dirs, 532), (vids, 578), (unreg, 630), (unw, 696), (plays, 742)):
+            if val:
+                s.text(x2, y + 14, val, 10, CALL if (x2 == 630 and val not in ('0', '')) else TEXT, 'end')
+        s.text(822, y + 14, last, 10, SUB, 'end')
+        if rate:
+            s.text(882, y + 14, rate, 10, GOLD, 'end')
+        y += 20
+    s.rect(12, y, 876, 30, BACK, r=0)
+    s.text(30, 270, '합계 4.92 TB · 파일 11,090 · 영상 4,916 (미등록 12) · 스캔 3.2초', 10, SUB)
+    s.text(888, 270, 'D: 남은 공간 412 GB / 2 TB    E: 1.1 TB / 4 TB', 10, SUB, 'end')
+    s.line(12, 256, 888, 256, COMBO)
+    # 배우별 보기 (작은 그림)
+    s.text(30, 302, '배우별 보기', 12, TEXT, weight='bold')
+    s.rect(12, 312, 876, 20, COMBO, r=0)
+    for t, x in (('이름', 18), ('위치', 280), ('크기', 340), ('영상', 420)):
+        s.text(x, 326, t, 10, TEXT, weight='bold')
+    arows = [(0, '▼', '배우 A', '3곳', '412 GB', '64', 'P'), (1, '▼', 'D:\\영상  (남은 공간 412 GB)', '', '300 GB', '48', 'L'),
+             (2, '', '[2024-05-01] ABC-123.mp4', '', '6.2 GB', '', 'V'),
+             (1, '▶', 'E:\\보관  (남은 공간 1.1 TB)', '', '90 GB', '13', 'L'), (1, '▶', 'F:\\백업  - 다른 배우 폴더', '', '22 GB', '3', 'L'),
+             (0, '▶', '배우 B', '2곳', '388 GB', '51', 'P')]
+    y = 334
+    for i, (lv, arrow, name, loc, size, vids, kind) in enumerate(arows):
+        s.rect(12, y, 876, 20, '#1D272E' if i % 2 else BACK, r=0)
+        x = 18 + lv * 16
+        if arrow:
+            s.text(x, y + 14, arrow, 9, SUB)
+        ix = x + 12
+        if kind == 'P':
+            s.person(ix + 7, y + 11, 12, TEXT, 0.9)
+        elif kind == 'L':
+            s.rect(ix, y + 5, 14, 10, COMBO, SUB, r=2)
+        else:
+            s.rect(ix, y + 5, 14, 10, BLUE, r=2)
+        s.text(ix + 20, y + 14, name, 10, CALL if '다른 배우 폴더' in name else TEXT)
+        if kind == 'V':
+            s.text(456, y + 14, '배우 A\\[2024-05-01] ABC-123', 10, SUB2)
+        s.text(280, y + 14, loc, 10, TEXT)
+        s.text(400, y + 14, size, 10, TEXT, 'end')
+        s.text(440, y + 14, vids, 10, TEXT, 'end')
+        y += 20
+    s.add('<g opacity="0.9">')
+    s.rect(628, 360, 256, 74, '#30404D', EDGE, r=3)
+    s.text(640, 378, '한곳으로 모으기  ▸', 10, TEXT)
+    s.text(640, 398, '   D:\\영상\\배우 A  (영상 48개 · 남은 412 GB)', 9, SUB)
+    s.text(640, 414, '   E:\\보관\\배우 A  (영상 13개 · 남은 1.1 TB)', 9, SUB)
+    s.text(640, 430, '   G:\\새 영상\\배우 A  (새 폴더)', 9, SUB)
+    s.add('</g>')
+    for n, (cx, cy) in enumerate([(12, 30), (92, 30), (250, 74), (338, 96), (630, 96), (16, 266), (16, 298), (628, 356)], 1):
+        s.call(cx, cy, n)
+    return s.render()
