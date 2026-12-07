@@ -3,6 +3,7 @@
 #include "DarkControls.h"
 #include "VectorIcons.h"
 #include <map>
+#include <commctrl.h>   // SetWindowSubclass (검색창 ✕)
 #include <memory>
 
 namespace
@@ -721,6 +722,103 @@ void CDarkDateTime::OnPaint()
 }
 
 // ===========================================================================
+// CForwardPane
+
+BOOL CForwardPane::Create(CWnd* parent, UINT id)
+{
+	const CString cls = AfxRegisterWndClass(CS_DBLCLKS, ::LoadCursor(nullptr, IDC_ARROW), nullptr, nullptr);
+	if (!CreateEx(WS_EX_CONTROLPARENT, cls, L"", WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, CRect(0, 0, 0, 0), parent, id))
+		return FALSE;
+	if (CFont* f = parent->GetFont())
+		SetFont(f, FALSE);
+	return TRUE;
+}
+
+void CForwardPane::Adopt(CWnd* child)
+{
+	if (!child || !child->GetSafeHwnd() || !GetSafeHwnd())
+		return;
+	CRect r;
+	child->GetWindowRect(&r);
+	ScreenToClient(&r);
+	child->SetParent(this);
+	child->SetWindowPos(nullptr, r.left, r.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+LRESULT CForwardPane::WindowProc(UINT message, WPARAM wParam, LPARAM lParam)
+{
+	CWnd* parent = GetParent();
+	if (parent && GetSafeHwnd())
+	{
+		auto mine = [this](HWND h) { return h && ::IsChild(m_hWnd, h); };
+		switch (message)
+		{
+		case WM_SETFONT:
+			m_font = reinterpret_cast<HFONT>(wParam);
+			return 0;
+		case WM_GETFONT:
+			return reinterpret_cast<LRESULT>(m_font);
+		case WM_ERASEBKGND:
+		{
+			// 부모 대화상자 바탕과 같은 붓
+			HDC dc = reinterpret_cast<HDC>(wParam);
+			HBRUSH br = reinterpret_cast<HBRUSH>(parent->SendMessage(WM_CTLCOLORDLG, wParam, reinterpret_cast<LPARAM>(m_hWnd)));
+			CRect rc;
+			GetClientRect(&rc);
+			::FillRect(dc, &rc, br ? br : static_cast<HBRUSH>(::GetStockObject(BLACK_BRUSH)));
+			return 1;
+		}
+		case WM_COMMAND:
+			if (lParam != 0 && mine(reinterpret_cast<HWND>(lParam)))
+				return parent->SendMessage(message, wParam, lParam);
+			break;
+		case WM_NOTIFY:
+		{
+			const NMHDR* hdr = reinterpret_cast<const NMHDR*>(lParam);
+			if (hdr && mine(hdr->hwndFrom))
+				return parent->SendMessage(message, wParam, lParam);
+			break;
+		}
+		case WM_CTLCOLOREDIT:
+		case WM_CTLCOLORSTATIC:
+		case WM_CTLCOLORBTN:
+		case WM_CTLCOLORLISTBOX:
+		case WM_CTLCOLORSCROLLBAR:
+			// 안의 컨트롤 색 (콤보의 펼친 목록은 콤보를 거쳐 오지만 목록 창은 이 창의 자식이 아니므로 가리지 않고 넘김)
+			return parent->SendMessage(message, wParam, lParam);
+		case WM_DRAWITEM:
+		{
+			const DRAWITEMSTRUCT* dis = reinterpret_cast<const DRAWITEMSTRUCT*>(lParam);
+			if (dis && dis->CtlType != ODT_MENU && mine(dis->hwndItem))
+				return parent->SendMessage(message, wParam, lParam);
+			break;
+		}
+		case WM_MEASUREITEM:
+		{
+			const MEASUREITEMSTRUCT* mis = reinterpret_cast<const MEASUREITEMSTRUCT*>(lParam);
+			if (mis && mis->CtlType != ODT_MENU && wParam != 0 && ::GetDlgItem(m_hWnd, static_cast<int>(wParam)))
+				return parent->SendMessage(message, wParam, lParam);
+			break;
+		}
+		case WM_HSCROLL:
+		case WM_VSCROLL:
+			if (lParam != 0 && mine(reinterpret_cast<HWND>(lParam)))
+				return parent->SendMessage(message, wParam, lParam);
+			break;
+		case WM_COMPAREITEM:
+		case WM_DELETEITEM:
+			return parent->SendMessage(message, wParam, lParam);   // 정렬 · 직접 그린 목록 항목 (콤보 · 목록)
+		case WM_CONTEXTMENU:
+			// 안의 컨트롤 오른쪽 클릭 메뉴 (wParam = 누른 컨트롤): 메인 창의 OnContextMenu 가 컨트롤별로 처리 - 기본 처리에 맡기지 않고 바로 넘김
+			return parent->SendMessage(message, wParam, lParam);
+		default:
+			break;
+		}
+	}
+	return CWnd::WindowProc(message, wParam, lParam);
+}
+
+// ---------------------------------------------------------------------------
 // CDarkScrollBar
 
 BEGIN_MESSAGE_MAP(CDarkScrollBar, CWnd)
@@ -842,7 +940,7 @@ void CDarkScrollBar::Sync()
 	};
 
 	CRect bar;   // 화면 좌표
-	const bool visible = m_target->IsWindowVisible() && barInfo(m_vert ? OBJID_VSCROLL : OBJID_HSCROLL, bar);
+	const bool visible = m_target->IsWindowVisible() && !(m_suppress && m_suppress()) && barInfo(m_vert ? OBJID_VSCROLL : OBJID_HSCROLL, bar);
 	if (!visible)
 	{
 		if (IsWindowVisible())
@@ -1104,7 +1202,7 @@ void CDarkScrollBar::OnPaint()
 
 bool CDarkScrollBar::WantExpanded() const
 {
-	return m_overBar || m_dragging || m_repeatCode >= 0 || ::GetTickCount64() < m_collapseAt;
+	return m_fixed || m_overBar || m_dragging || m_repeatCode >= 0 || ::GetTickCount64() < m_collapseAt;
 }
 
 void CDarkScrollBar::StartAnim()
@@ -1133,7 +1231,7 @@ void CDarkScrollBar::OnTimer(UINT_PTR nIDEvent)
 			Invalidate(FALSE);
 		// 다 펼쳐졌고 마우스/드래그가 유지 중이면 (떠날 때 다시 시작) · 다 접혔으면 멈춤
 		const bool held = m_overBar || m_dragging || m_repeatCode >= 0;
-		if ((m_expand >= 1.0f && held) || (m_expand <= 0.0f && !want))
+		if ((m_expand >= 1.0f && (held || m_fixed)) || (m_expand <= 0.0f && !want))
 			KillTimer(kAnimTimer);
 		return;
 	}
@@ -2001,3 +2099,153 @@ BOOL DarkMenu::Track(CMenu& menu, UINT flags, int x, int y, CWnd* owner)
 	::DeleteObject(st.back);
 	return result;
 }
+
+
+// ===========================================================================
+// CEditClearButton
+
+BEGIN_MESSAGE_MAP(CEditClearButton, CWnd)
+	ON_WM_PAINT()
+	ON_WM_ERASEBKGND()
+	ON_WM_MOUSEMOVE()
+	ON_WM_MOUSELEAVE()
+	ON_WM_LBUTTONDOWN()
+	ON_WM_LBUTTONUP()
+	ON_WM_CAPTURECHANGED()
+END_MESSAGE_MAP()
+
+BOOL CEditClearButton::Attach(CEdit* edit)
+{
+	if (GetSafeHwnd() || !edit || !edit->GetSafeHwnd())
+		return FALSE;
+	m_edit = edit->GetSafeHwnd();
+	edit->ModifyStyle(0, WS_CLIPCHILDREN);   // 에디트가 글자를 그릴 때 ✕ 위를 덮지 않게
+	const CString cls = AfxRegisterWndClass(0, ::LoadCursor(nullptr, IDC_ARROW), nullptr, nullptr);
+	if (!CreateEx(0, cls, L"", WS_CHILD, CRect(0, 0, 0, 0), edit, 0))
+		return FALSE;
+	::SetWindowSubclass(m_edit, EditProc, 0x434C5258 /* 'CLRX' */, reinterpret_cast<DWORD_PTR>(this));
+	Reposition();
+	UpdateVisible();
+	return TRUE;
+}
+
+void CEditClearButton::Reposition()
+{
+	if (!GetSafeHwnd() || !::IsWindow(m_edit))
+		return;
+	CRect rc;
+	::GetClientRect(m_edit, &rc);
+	const int w = (std::min)(static_cast<int>(rc.Height()), (std::max)(0, static_cast<int>(rc.Width()) / 3));   // 정사각형 (좁으면 폭의 1/3까지)
+	// 오른쪽 여백 = ✕ 폭 (왼쪽 여백은 그대로)
+	const DWORD margins = static_cast<DWORD>(::SendMessage(m_edit, EM_GETMARGINS, 0, 0));
+	if (HIWORD(margins) != w)
+		::SendMessage(m_edit, EM_SETMARGINS, EC_RIGHTMARGIN, MAKELPARAM(0, w));
+	SetWindowPos(nullptr, rc.right - w, rc.top, w, rc.Height(), SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+void CEditClearButton::UpdateVisible()
+{
+	if (!GetSafeHwnd() || !::IsWindow(m_edit))
+		return;
+	const bool show = ::GetWindowTextLengthW(m_edit) > 0;
+	if (show != (IsWindowVisible() != FALSE))
+	{
+		m_hot = m_down = false;
+		ShowWindow(show ? SW_SHOWNA : SW_HIDE);
+	}
+}
+
+LRESULT CALLBACK CEditClearButton::EditProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR ref)
+{
+	CEditClearButton* self = reinterpret_cast<CEditClearButton*>(ref);
+	if (msg == WM_NCDESTROY)
+	{
+		::RemoveWindowSubclass(h, EditProc, id);
+		return ::DefSubclassProc(h, msg, wp, lp);
+	}
+	const LRESULT r = ::DefSubclassProc(h, msg, wp, lp);
+	if (self && (msg == WM_SIZE || msg == WM_SETFONT))
+		self->Reposition();   // 글꼴을 바꾸면 에디트가 여백을 되돌리므로 다시
+	return r;
+}
+
+void CEditClearButton::OnPaint()
+{
+	CPaintDC dc(this);
+	CRect rc;
+	GetClientRect(&rc);
+	const COLORREF back = ::IsWindowEnabled(m_edit) ? TCOL(TC_EDIT) : TCOL(TC_BACK);
+	dc.FillSolidRect(&rc, back);
+	EnsureGdipScroll();
+	Gdiplus::Graphics g(dc.GetSafeHdc());
+	g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+	g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
+	const float cx = rc.Width() / 2.0f, cy = rc.Height() / 2.0f;
+	const float r = (std::min)(rc.Width(), rc.Height()) * 0.34f;
+	if (m_hot)
+	{
+		// 마우스를 올리면 동그란 바탕 (누르면 조금 더 진하게)
+		Gdiplus::SolidBrush br(GpSB(MixSB(back, TCOL(TC_SUB), m_down ? 0.55f : 0.35f)));
+		g.FillEllipse(&br, cx - r, cy - r, r * 2.0f, r * 2.0f);
+	}
+	const float s = r * 0.48f;   // ✕ 반 길이
+	Gdiplus::Pen pen(GpSB(m_hot ? TCOL(TC_BRIGHT) : TCOL(TC_SUB)), (std::max)(1.4f, rc.Height() * 0.075f));
+	pen.SetStartCap(Gdiplus::LineCapRound);
+	pen.SetEndCap(Gdiplus::LineCapRound);
+	g.DrawLine(&pen, cx - s, cy - s, cx + s, cy + s);
+	g.DrawLine(&pen, cx - s, cy + s, cx + s, cy - s);
+}
+
+void CEditClearButton::OnMouseMove(UINT nFlags, CPoint point)
+{
+	if (!m_hot)
+	{
+		m_hot = true;
+		TRACKMOUSEEVENT tme = { sizeof(tme), TME_LEAVE, m_hWnd, 0 };
+		::TrackMouseEvent(&tme);
+		Invalidate(FALSE);
+	}
+	CWnd::OnMouseMove(nFlags, point);
+}
+
+void CEditClearButton::OnMouseLeave()
+{
+	m_hot = false;
+	Invalidate(FALSE);
+}
+
+void CEditClearButton::OnLButtonDown(UINT, CPoint)
+{
+	m_down = true;
+	SetCapture();
+	Invalidate(FALSE);
+}
+
+void CEditClearButton::OnLButtonUp(UINT, CPoint point)
+{
+	const bool was = m_down;
+	m_down = false;
+	if (GetCapture() == this)
+		ReleaseCapture();
+	CRect rc;
+	GetClientRect(&rc);
+	if (!was || !rc.PtInRect(point) || !::IsWindow(m_edit))
+	{
+		Invalidate(FALSE);
+		return;
+	}
+	const HWND edit = m_edit;
+	::SetWindowTextW(edit, L"");   // EN_CHANGE → 목록 다시 거르기 (UpdateVisible 로 이 버튼도 숨김)
+	::SetFocus(edit);             // 바로 새 검색어를 칠 수 있게
+}
+
+void CEditClearButton::OnCaptureChanged(CWnd* pWnd)
+{
+	if (m_down)
+	{
+		m_down = false;
+		Invalidate(FALSE);
+	}
+	CWnd::OnCaptureChanged(pWnd);
+}
+

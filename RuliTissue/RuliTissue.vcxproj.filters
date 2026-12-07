@@ -70,6 +70,11 @@
     <ClInclude Include="VideoLibrary.h"><Filter>헤더 파일</Filter></ClInclude>
     <ClInclude Include="RuliTissue.h"><Filter>헤더 파일</Filter></ClInclude>
     <ClInclude Include="RuliTissueDlg.h"><Filter>헤더 파일</Filter></ClInclude>
+    <ClInclude Include="RuliTissueDlgShared.h"><Filter>헤더 파일</Filter></ClInclude>
+    <ClInclude Include="InputDlg.h"><Filter>헤더 파일</Filter></ClInclude>
+    <ClInclude Include="CollectionEditDlg.h"><Filter>헤더 파일</Filter></ClInclude>
+    <ClInclude Include="FolderManageDlg.h"><Filter>헤더 파일</Filter></ClInclude>
+    <ClInclude Include="ScanProgressDlg.h"><Filter>헤더 파일</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="BulkNameDlg.cpp"><Filter>소스 파일</Filter></ClCompile>
@@ -123,6 +128,18 @@
     <ClCompile Include="VideoLibrary.cpp"><Filter>소스 파일</Filter></ClCompile>
     <ClCompile Include="RuliTissue.cpp"><Filter>소스 파일</Filter></ClCompile>
     <ClCompile Include="RuliTissueDlg.cpp"><Filter>소스 파일</Filter></ClCompile>
+    <ClCompile Include="RuliTissueDlg_Draw.cpp"><Filter>소스 파일</Filter></ClCompile>
+    <ClCompile Include="RuliTissueDlg_Home.cpp"><Filter>소스 파일</Filter></ClCompile>
+    <ClCompile Include="RuliTissueDlg_Media.cpp"><Filter>소스 파일</Filter></ClCompile>
+    <ClCompile Include="RuliTissueDlg_Import.cpp"><Filter>소스 파일</Filter></ClCompile>
+    <ClCompile Include="RuliTissueDlg_Named.cpp"><Filter>소스 파일</Filter></ClCompile>
+    <ClCompile Include="RuliTissueDlg_Actor.cpp"><Filter>소스 파일</Filter></ClCompile>
+    <ClCompile Include="RuliTissueDlg_Layout.cpp"><Filter>소스 파일</Filter></ClCompile>
+    <ClCompile Include="RuliTissueDlg_Detail.cpp"><Filter>소스 파일</Filter></ClCompile>
+    <ClCompile Include="InputDlg.cpp"><Filter>소스 파일</Filter></ClCompile>
+    <ClCompile Include="CollectionEditDlg.cpp"><Filter>소스 파일</Filter></ClCompile>
+    <ClCompile Include="FolderManageDlg.cpp"><Filter>소스 파일</Filter></ClCompile>
+    <ClCompile Include="ScanProgressDlg.cpp"><Filter>소스 파일</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="RuliTissue.rc"><Filter>리소스 파일</Filter></ResourceCompile>

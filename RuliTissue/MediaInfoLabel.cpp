@@ -685,6 +685,54 @@ void CMediaInfoLabel::SetFile(const CString& path)
 		Invalidate(FALSE);
 }
 
+bool CMediaInfoLabel::PeekDiskCache(const CString& path, Info& out)
+{
+	CString key = path;
+	key.MakeLower();
+	std::lock_guard<std::mutex> lock(g_diskMx);
+	auto it = g_disk.find(key);
+	if (it == g_disk.end())
+		return false;
+	out = it->second.info;
+	return true;
+}
+
+bool CMediaInfoLabel::SetFileCachedOnly(const CString& path)
+{
+	if (path.IsEmpty())
+	{
+		SetFile(CString());
+		return true;
+	}
+	if (path.CompareNoCase(m_path) == 0)
+		return true;
+	CString key = path;
+	key.MakeLower();
+	Info info;
+	auto it = m_cache.find(key);
+	const bool have = (it != m_cache.end()) ? (info = it->second, true) : PeekDiskCache(path, info);
+	m_path = path;
+	m_info = have ? info : Info();   // 없으면 비워 둠 (SetInfo 가 채움)
+	if (have)
+		m_cache[key] = info;
+	if (GetSafeHwnd())
+		Invalidate(FALSE);
+	return have;
+}
+
+void CMediaInfoLabel::SetInfo(const CString& path, const Info& info)
+{
+	CString key = path;
+	key.MakeLower();
+	m_cache[key] = info;
+	if (IsPath(path))
+	{
+		m_info = info;
+		if (GetSafeHwnd())
+			Invalidate(FALSE);
+	}
+}
+
 void CMediaInfoLabel::Forget(const CString& path)
 {
 	CString key = path;

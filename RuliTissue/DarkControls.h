@@ -26,6 +26,21 @@ const UINT WM_DARKSCROLL_SETPOS = WM_APP + 50;
 // 직접 그리는 스크롤바
 // 대상 창(목록/에디트/격자)의 기본 스크롤바 위에 겹쳐 놓고, 같은 위치/크기/상태를 유지하면서
 // 정해진 색으로 그립니다. 클릭/드래그/휠은 대상 창의 스크롤로 전달합니다.
+// 화면 부품 창: 관련 컨트롤 묶음을 담는 자식 창 (부품 하나를 보이고 / 숨기면 안의 컨트롤이 함께)
+//  - 안의 컨트롤 알림(WM_COMMAND · WM_NOTIFY · 색 · 직접 그리기 · 스크롤)은 부모(메인 창)로 그대로 넘김 → 메인 창의 처리 코드를 바꾸지 않음
+//  - 바탕은 부모의 대화상자 바탕 붓(WM_CTLCOLORDLG)으로, 글꼴은 SetFont 로 받은 것을 보관 (안의 컨트롤이 GetParent()->GetFont() 를 씀)
+//  - WS_EX_CONTROLPARENT: Tab 키 이동이 안의 컨트롤까지 이어짐
+class CForwardPane : public CWnd
+{
+public:
+	BOOL Create(CWnd* parent, UINT id);
+	void Adopt(CWnd* child);   // 컨트롤을 이 부품 안으로 (화면 위치 그대로)
+
+protected:
+	HFONT m_font = nullptr;
+	virtual LRESULT WindowProc(UINT message, WPARAM wParam, LPARAM lParam) override;
+};
+
 class CDarkScrollBar : public CWnd
 {
 public:
@@ -34,7 +49,11 @@ public:
 	BOOL Create(CWnd* parent, CWnd* target, bool vertical, TargetType type);
 	void SetColors(COLORREF track, COLORREF thumb, COLORREF thumbHot);
 	void SetBackColor(COLORREF back);   // 평상시(가는 선 상태) 바탕 = 대상 창 바탕색
+	// 고정식: 마우스를 올리지 않아도 늘 펼친 모양 (트랙 · 굵은 썸 · ▲▼) - 가는 선으로 접지 않음 (격자 목록의 세로 스크롤바)
+	void SetAlwaysExpanded(bool on) { m_fixed = on; m_expand = on ? 1.0f : 0.0f; if (GetSafeHwnd()) Invalidate(FALSE); }
 	void Sync();   // 대상 스크롤바의 위치/상태를 다시 읽어 맞춤
+	// 참이면 대상이 보여도 숨김 (예: 홈 화면이 대상 위를 덮고 있음 - 대상 창이 숨겨지지 않았어도 스크롤바만 위로 떠 보이지 않게)
+	std::function<bool()> m_suppress;
 
 protected:
 	CWnd*      m_target = nullptr;
@@ -59,6 +78,7 @@ protected:
 	// Windows 11 방식: 평소엔 가는 선 썸만, 마우스를 올리면 트랙·화살표가 나타나며 썸이 굵어짐 (애니메이션)
 	bool      m_overBar = false;   // 마우스가 스크롤바 위에 있음
 	float     m_expand = 0.0f;     // 0 = 가는 선, 1 = 완전히 펼침
+	bool      m_fixed = false;     // SetAlwaysExpanded - 늘 펼침
 	ULONGLONG m_collapseAt = 0;    // 마우스가 떠난 뒤 접기 시작할 시각 (GetTickCount64)
 	bool  WantExpanded() const;
 	void  StartAnim();
@@ -217,4 +237,30 @@ protected:
 	void PaintTo(CDC* dc);
 	virtual LRESULT WindowProc(UINT message, WPARAM wParam, LPARAM lParam) override;
 };
+// ---------------------------------------------------------------------------
+// 검색창 안 오른쪽 ✕ 버튼 (글자가 있을 때만 보임) - 누르면 에디트를 한 번에 비움
+//  - 에디트의 자식 창: 에디트에 WS_CLIPCHILDREN 을 켜고 오른쪽 여백(EM_SETMARGINS)을 둬서 글자가 ✕ 밑으로 들어가지 않음
+//  - 에디트 크기 · 글꼴이 바뀌면 저절로 자리 · 여백을 다시 맞춤 (에디트 서브클래스)
+//  - 비우면 에디트가 EN_CHANGE 를 보내므로 목록은 글자를 지울 때와 같이 다시 걸러짐
+class CEditClearButton : public CWnd
+{
+public:
+	BOOL Attach(CEdit* edit);
+	void UpdateVisible();   // 글자가 있으면 보이고 없으면 숨김 (에디트 EN_CHANGE 에서 부름)
 
+protected:
+	HWND m_edit = nullptr;
+	bool m_hot = false;
+	bool m_down = false;
+	void Reposition();
+	static LRESULT CALLBACK EditProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR ref);
+
+	afx_msg void OnPaint();
+	afx_msg BOOL OnEraseBkgnd(CDC*) { return TRUE; }
+	afx_msg void OnMouseMove(UINT nFlags, CPoint point);
+	afx_msg void OnMouseLeave();
+	afx_msg void OnLButtonDown(UINT nFlags, CPoint point);
+	afx_msg void OnLButtonUp(UINT nFlags, CPoint point);
+	afx_msg void OnCaptureChanged(CWnd* pWnd);
+	DECLARE_MESSAGE_MAP()
+};

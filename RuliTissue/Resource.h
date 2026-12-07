@@ -19,6 +19,7 @@
 #define IDD_VIDEO_CHECK                 146
 #define IDD_DUP_CHECK                   147
 #define IDD_PLUGIN_RUN                  148
+#define IDD_SCAN_PROGRESS               152
 #define IDD_PLUGIN_PICK                 149
 #define IDD_COVER_PICK                  150
 #define IDD_STORAGE                     151
@@ -371,6 +372,16 @@
 #define IDC_SET_HOME_HERO_PREVIEW       1444
 #define IDC_SET_HOME_HERO_OVERLAY       1445
 #define IDC_SET_HOME_ROW_STYLE          1446
+#define IDC_VIDEO_DETAIL_PANE           1447
+#define IDC_CARD_LIST_PANE              1448
+#define IDC_ACTOR_LIST_PANE             1449
+#define IDC_VIDEO_LIST_PANE             1450
+#define IDC_SCAN_INFO                   1451
+#define IDC_SCAN_STEP                   1452
+#define IDC_SCAN_PROGRESS               1453
+#define IDC_SCAN_COUNT                  1454
+#define IDC_SCAN_WAIT                   1455
+#define IDC_SCAN_SKIP                   1456
 #define IDC_VIDEO_MODE_WALL             1327
 #define IDC_DETAIL_BAR                  1328
 #define IDC_ACTOR_VIEW_GRID             1329
@@ -467,9 +478,9 @@
 // 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        152
+#define _APS_NEXT_RESOURCE_VALUE        153
 #define _APS_NEXT_COMMAND_VALUE         33061
-#define _APS_NEXT_CONTROL_VALUE         1447
+#define _APS_NEXT_CONTROL_VALUE         1457
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

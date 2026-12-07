@@ -169,8 +169,13 @@ protected:
 	std::vector<StgNode> m_scan;        // 마지막 스캔 결과 (폴더별 트리 - 폴더별 보기의 트리와 번호가 같음)
 	std::vector<int>     m_scanRoots;
 	bool m_actorView = false;           // 배우별 보기
-	bool m_scatteredOnly = false;       // 배우별 보기: 2곳 이상에 흩어진 배우만
+	// 배우별 보기 거르기 (콤보 IDC_STG_SCATTERED): 0 = 모든 배우, 1 = 흩어진 배우 (모두), 2 = 드라이브 · 폴더만 나뉜 배우, 3 = 다른 배우 폴더에 들어간 배우
+	//  드라이브 · 폴더 나뉨 = 그 배우 자기 폴더(이름 · 별칭 폴더, 등록 폴더 바로 아래 포함)가 2곳 이상
+	//  다른 배우 폴더 = 그 배우 영상이 다른 배우 이름의 폴더 아래에 있음 (한 배우가 둘 다면 2 · 3 모두에 나옴)
+	enum { AF_ALL = 0, AF_SCATTERED, AF_SPLIT, AF_OTHER };
+	int  m_actorFilter = AF_ALL;
 	int  m_actorCount = 0, m_scatteredCount = 0;   // 배우별 보기 아래 줄 (배우 수 · 흩어진 배우 수)
+	int  m_splitCount = 0, m_otherCount = 0;        //  그중 드라이브 · 폴더 나뉨 / 다른 배우 폴더
 
 	void ShowView(bool actor);
 	void BuildActorView(bool fresh);

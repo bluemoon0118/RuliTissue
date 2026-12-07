@@ -1,6 +1,36 @@
 ﻿#pragma once
 
 #include <functional>
+#include <atomic>
+#include <mutex>
+
+// 오래 걸릴 수 있는 폴더 확인 · 스캔의 진행 상황 (백그라운드 스레드가 쓰고 진행 창이 읽음)
+struct LibScanProgress
+{
+	enum Stage { kFolders = 0, kFiles = 1, kScan = 2, kRelink = 3 };
+	std::atomic<int>  stage{ kFolders };   // 지금 단계
+	std::atomic<int>  done{ 0 };           // kFolders · kScan: 끝낸 등록 폴더 수, kFiles: 확인한 영상 수
+	std::atomic<int>  total{ 0 };          // 위 개수의 전체
+	std::atomic<int>  found{ 0 };          // kScan: 찾은 영상 파일 수
+	std::atomic<bool> cancel{ false };     // 진행 창 [건너뛰기] / [중단]
+	void SetCurrent(const CString& s)
+	{
+		std::lock_guard<std::mutex> g(m_lock);
+		m_current = s;
+		m_tick = ::GetTickCount64();
+	}
+	CString Current(ULONGLONG* since = nullptr) const   // since: 이 항목에서 머문 시작 시각 (오래 걸리면 "응답 기다리는 중")
+	{
+		std::lock_guard<std::mutex> g(m_lock);
+		if (since)
+			*since = m_tick;
+		return m_current;
+	}
+private:
+	mutable std::mutex m_lock;
+	CString   m_current;   // 지금 확인 · 스캔 중인 폴더 / 파일
+	ULONGLONG m_tick = 0;
+};
 
 // 동영상 한 개의 정보
 struct VideoItem
@@ -157,11 +187,18 @@ public:
 	// 등록 폴더를 제거하고, 다른 등록 폴더에 속하지 않는 항목을 목록에서 제거합니다.
 	void RemoveFolder(size_t index);
 	// 모든 등록 폴더를 다시 스캔합니다.
-	void Refresh(int& added, int& removed, int* relinked = nullptr);
+	//   prescanned: 이미 스캔한 결과 (ScanFolders - 진행 창과 함께 백그라운드에서 스캔한 경우)
+	void Refresh(int& added, int& removed, int* relinked = nullptr, const std::vector<VideoItem>* prescanned = nullptr);
 	// 경로가 바뀐(옮기거나 이름을 바꾼) 파일 다시 연결: 없어진 DB 항목을 스캔에서 새로 찾은 파일과 맞춰 경로만 고침
 	//   같은 파일로 보는 기준: 크기가 같고 (파일 이름이 같거나 수정 시각이 같음)
 	int  RelinkMoved(const std::vector<VideoItem>& scanned);
 	int  RelinkOnStartup();   // 프로그램 시작 시: 없어진 항목이 있을 때만 폴더를 스캔해서 다시 연결 (추가/삭제는 안 함)
+	// RelinkOnStartup 을 나눈 것 (읽기만 - 백그라운드 스레드에서 불러도 됨, 그동안 화면 스레드는 목록을 바꾸지 않아야 함)
+	//  StartupFindMissing: 등록 폴더 연결 확인 + 없어진 영상이 있는지 (연결 안 된 폴더 · 이동식 디스크의 영상은 빼고)
+	//  ScanFolders: 연결된 등록 폴더를 모두 스캔
+	//  prog->cancel 이 켜지면 중간에 멈춤 (StartupFindMissing = false, ScanFolders = 덜 찬 결과 - 쓰지 말 것)
+	bool StartupFindMissing(LibScanProgress* prog = nullptr) const;
+	void ScanFolders(std::vector<VideoItem>& scanned, LibScanProgress* prog = nullptr) const;
 
 	int  FindByPath(const CString& path) const;
 
@@ -391,7 +428,7 @@ private:
 	bool ReadPackedDb(CString& text, CString& pending);
 	bool WritePackedDb(const CString& text, const CString& pending) const;
 	static CString ImageSignature(std::vector<CString>* files);   // 캐시 이미지 목록/크기/시각
-	static void ScanFolder(const CString& folder, std::vector<VideoItem>& out, int depth);
+	static void ScanFolder(const CString& folder, std::vector<VideoItem>& out, int depth, LibScanProgress* prog = nullptr);
 	int  MergeScanned(const std::vector<VideoItem>& scanned);
 public:   // DB 삭제 시 임시 항목으로 되돌릴 때도 사용
 	// 등록 폴더 기준 폴더 구조로 배우/스튜디오 채우기 (새로 찾은 임시 항목에만 적용)

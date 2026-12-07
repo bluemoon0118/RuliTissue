@@ -450,6 +450,15 @@ CRect CHomeView::MuteRect() const
 	return r;
 }
 
+void CHomeView::OwnerMoved()
+{
+	// 주 창 WM_MOVE 때마다 (끄는 동안 계속): 0.15초 타이머를 기다리면 글자 그룹이 늦게 따라와 보임
+	if (!GetSafeHwnd() || !IsWindowVisible())
+		return;
+	UpdateOverlay();
+	UpdateMuteButton();
+}
+
 void CHomeView::UpdateMuteButton()
 {
 	if (!GetSafeHwnd())
@@ -2525,6 +2534,14 @@ void CHomeView::UpdateOverlay()
 	const CSize size = vis.Size();
 	if (m_ovShownOk && scr == m_ovPos && src == m_ovSrc && size == m_ovSize && m_overlay.GetSafeHwnd() && m_overlay.IsWindowVisible())
 		return;   // 그대로
+	if (m_ovShownOk && src == m_ovSrc && size == m_ovSize && m_overlay.GetSafeHwnd() && m_overlay.IsWindowVisible())
+	{
+		// 자리만 바뀜 (주 창 이동): 그림은 그대로 두고 창만 옮김 - 빠름
+		m_overlay.SetWindowPos(nullptr, scr.x, scr.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+		m_ovPos = scr;
+		SetTimer(2, 150, nullptr);
+		return;
+	}
 	if (!m_overlay.EnsureCreated(top))
 		return;
 	HDC mem = ::CreateCompatibleDC(nullptr);

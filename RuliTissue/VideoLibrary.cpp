@@ -2235,10 +2235,16 @@ bool CVideoLibrary::Save() const
 	return WritePackedDb(text, pendingText);
 }
 
-void CVideoLibrary::ScanFolder(const CString& folder, std::vector<VideoItem>& out, int depth)
+void CVideoLibrary::ScanFolder(const CString& folder, std::vector<VideoItem>& out, int depth, LibScanProgress* prog)
 {
 	if (depth > 32)
 		return;
+	if (prog)
+	{
+		if (prog->cancel)
+			return;
+		prog->SetCurrent(folder);   // 진행 창: 지금 살펴보는 폴더
+	}
 
 	CString base = folder;
 	if (base.Right(1) != L"\\")
@@ -2260,7 +2266,7 @@ void CVideoLibrary::ScanFolder(const CString& folder, std::vector<VideoItem>& ou
 		{
 			// 정션/심볼릭 링크는 무한 루프 방지를 위해 건너뜀
 			if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
-				ScanFolder(full, out, depth + 1);
+				ScanFolder(full, out, depth + 1, prog);
 		}
 		else if (IsVideoFile(full))
 		{
@@ -2270,7 +2276,11 @@ void CVideoLibrary::ScanFolder(const CString& folder, std::vector<VideoItem>& ou
 			v.modified = (static_cast<ULONGLONG>(fd.ftLastWriteTime.dwHighDateTime) << 32) |
 			             fd.ftLastWriteTime.dwLowDateTime;
 			out.push_back(v);
+			if (prog)
+				prog->found = static_cast<int>(out.size());
 		}
+		if (prog && prog->cancel)
+			break;
 	} while (::FindNextFileW(h, &fd));
 
 	::FindClose(h);
@@ -2864,15 +2874,55 @@ int CVideoLibrary::RelinkOnStartup()
 {
 	// 이동식 디스크: 드라이브 문자가 바뀌었으면 먼저 새 문자로 맞춤
 	const int remapped = RemapRemovableDrives();
+	if (!StartupFindMissing())
+		return remapped;   // 모두 제자리면 스캔하지 않음 (시작 속도)
+	std::vector<VideoItem> scanned;
+	ScanFolders(scanned);
+	return remapped + RelinkMoved(scanned);
+}
+
+bool CVideoLibrary::StartupFindMissing(LibScanProgress* prog) const
+{
 	// 등록 폴더마다 지금 접근할 수 있는지 (연결 안 된 이동식 디스크 · 분리한 외장 드라이브 = 접근 불가)
+	//  절전 중인 디스크는 여기서 깨어나느라 몇 초씩 걸릴 수 있음 (진행 창: "응답 기다리는 중")
+	if (prog)
+	{
+		prog->stage = LibScanProgress::kFolders;
+		prog->total = static_cast<int>(folders.size());
+		prog->done = 0;
+	}
 	std::vector<bool> reachable(folders.size(), false);
 	for (size_t i = 0; i < folders.size(); ++i)
+	{
+		if (prog)
+		{
+			if (prog->cancel)
+				return false;
+			prog->SetCurrent(folders[i]);
+		}
 		reachable[i] = RemovableConnected(folders[i]);
+		if (prog)
+			prog->done = static_cast<int>(i + 1);
+	}
+	if (prog)
+	{
+		prog->stage = LibScanProgress::kFiles;
+		prog->total = static_cast<int>(items.size());
+		prog->done = 0;
+	}
 	// 없어진 파일이 있는지: 접근할 수 없는 폴더(연결 안 된 디스크)의 영상은 "없어진 파일"로 보지 않음
 	//  (예전에는 이동식 디스크를 빼 두면 그 영상들 때문에 실행할 때마다 등록 폴더 전체를 스캔했음 - 목표개선작업_1-3)
 	bool anyMissing = false;
+	int checked = 0;
 	for (const VideoItem& v : items)
 	{
+		if (prog)
+		{
+			if (prog->cancel)
+				return false;
+			prog->done = checked++;
+			prog->SetCurrent(v.path);
+		}
 		bool skip = false;
 		for (size_t i = 0; i < folders.size(); ++i)
 		{
@@ -2893,23 +2943,38 @@ int CVideoLibrary::RelinkOnStartup()
 			break;
 		}
 	}
-	if (!anyMissing)
-		return remapped;   // 모두 제자리면 스캔하지 않음 (시작 속도)
-
-	std::vector<VideoItem> scanned;
-	for (const CString& f : folders)
-		if (RemovableConnected(f))   // 연결 안 된(또는 다른) 이동식 디스크는 스캔하지 않음
-			ScanFolder(f, scanned, 0);
-	return remapped + RelinkMoved(scanned);
+	return anyMissing;
 }
 
-void CVideoLibrary::Refresh(int& added, int& removed, int* relinked)
+void CVideoLibrary::ScanFolders(std::vector<VideoItem>& scanned, LibScanProgress* prog) const
+{
+	if (prog)
+	{
+		prog->stage = LibScanProgress::kScan;
+		prog->total = static_cast<int>(folders.size());
+		prog->done = 0;
+		prog->found = 0;
+	}
+	for (size_t i = 0; i < folders.size(); ++i)
+	{
+		if (prog && prog->cancel)
+			return;
+		if (prog)
+			prog->SetCurrent(folders[i]);
+		if (RemovableConnected(folders[i]))   // 연결 안 된(또는 같은 문자의 다른) 이동식 디스크는 스캔하지 않음
+			ScanFolder(folders[i], scanned, 0, prog);
+		if (prog)
+			prog->done = static_cast<int>(i + 1);
+	}
+}
+
+void CVideoLibrary::Refresh(int& added, int& removed, int* relinked, const std::vector<VideoItem>* prescanned)
 {
 	RemapRemovableDrives();   // 이동식 디스크 드라이브 문자 변경 반영 + 연결 상태 갱신
-	std::vector<VideoItem> scanned;
-	for (const CString& f : folders)
-		if (RemovableConnected(f))   // 연결 안 된(또는 같은 문자의 다른) 이동식 디스크는 스캔하지 않음
-			ScanFolder(f, scanned, 0);
+	std::vector<VideoItem> own;
+	if (!prescanned)
+		ScanFolders(own);
+	const std::vector<VideoItem>& scanned = prescanned ? *prescanned : own;
 
 	// 옮겨지거나 이름이 바뀐 파일은 기존 항목에 다시 연결 (지우고 새로 추가하지 않음)
 	const int moved = RelinkMoved(scanned);

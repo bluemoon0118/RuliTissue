@@ -1098,7 +1098,7 @@ BEGIN_MESSAGE_MAP(CStorageDlg, CDialogEx)
 	ON_BN_CLICKED(IDC_STG_RESCAN, &CStorageDlg::OnRescan)
 	ON_BN_CLICKED(IDC_STG_VIEW_FOLDER, &CStorageDlg::OnViewFolder)
 	ON_BN_CLICKED(IDC_STG_VIEW_ACTOR, &CStorageDlg::OnViewActor)
-	ON_BN_CLICKED(IDC_STG_SCATTERED, &CStorageDlg::OnScattered)
+	ON_CBN_SELCHANGE(IDC_STG_SCATTERED, &CStorageDlg::OnScattered)
 	ON_MESSAGE(WM_STG_DONE, &CStorageDlg::OnScanDone)
 END_MESSAGE_MAP()
 
@@ -1155,8 +1155,16 @@ BOOL CStorageDlg::OnInitDialog()
 	m_tree.m_actorMode = m_actorView;
 	m_tree.SetSortState(m_actorView ? CStorageTree::C_FOLDERS : CStorageTree::C_SIZE, false);
 	CheckRadioButton(IDC_STG_VIEW_FOLDER, IDC_STG_VIEW_ACTOR, m_actorView ? IDC_STG_VIEW_ACTOR : IDC_STG_VIEW_FOLDER);
-	if (CWnd* c = GetDlgItem(IDC_STG_SCATTERED))
+	if (CComboBox* c = static_cast<CComboBox*>(GetDlgItem(IDC_STG_SCATTERED)))
+	{
+		// 배우별 보기 거르기
+		c->AddString(L"모든 배우");
+		c->AddString(L"흩어진 배우 (모두)");
+		c->AddString(L"드라이브 · 폴더만 나뉜 배우");
+		c->AddString(L"다른 배우 폴더에 들어간 배우");
+		c->SetCurSel(m_actorFilter);
 		c->EnableWindow(m_actorView);
+	}
 	StartScan();
 	m_tree.SetFocus();
 	return FALSE;
@@ -1513,7 +1521,8 @@ void CStorageDlg::OnViewActor()
 
 void CStorageDlg::OnScattered()
 {
-	m_scatteredOnly = (IsDlgButtonChecked(IDC_STG_SCATTERED) == BST_CHECKED);
+	if (CComboBox* c = static_cast<CComboBox*>(GetDlgItem(IDC_STG_SCATTERED)))
+		m_actorFilter = (std::max)(0, c->GetCurSel());
 	if (m_actorView && !m_scanning)
 		BuildActorView(false);   // 펼친 배우 · 선택은 그대로
 	UpdateStatus();
@@ -1566,14 +1575,31 @@ void CStorageDlg::BuildActorView(bool fresh)
 			groups[key][root].push_back(static_cast<int>(i));
 		}
 	}
-	int scattered = 0;
+	int scattered = 0, split = 0, other = 0;
 	std::vector<StgNode> nodes;
 	std::vector<int> roots;
 	for (const auto& g : groups)
 	{
-		if (g.second.size() >= 2)
+		// 흩어진 유형: 자기 폴더(이 배우 이름 · 별칭 폴더 · 등록 폴더 바로 아래)가 2곳 이상 = 드라이브 · 폴더 나뉨, 다른 배우 이름 폴더가 있음 = 다른 배우 폴더
+		int ownLocs = 0;
+		bool hasOther = false;
+		for (const auto& loc : g.second)
+		{
+			const StgNode& r = m_scan[loc.first];
+			if (r.parent >= 0 && m_lib.ActorKeyOf(nameIndex, r.name) != g.first)
+				hasOther = true;
+			else
+				++ownLocs;
+		}
+		const bool isScattered = (g.second.size() >= 2);
+		const bool isSplit = (ownLocs >= 2);
+		if (isScattered)
 			++scattered;
-		if (m_scatteredOnly && g.second.size() < 2)
+		if (isSplit)
+			++split;
+		if (hasOther)
+			++other;
+		if ((m_actorFilter == AF_SCATTERED && !isScattered) || (m_actorFilter == AF_SPLIT && !isSplit) || (m_actorFilter == AF_OTHER && !hasOther))
 			continue;
 		StgNode an;
 		an.kind = 5;
@@ -1640,10 +1666,16 @@ void CStorageDlg::BuildActorView(bool fresh)
 	}
 	m_actorCount = static_cast<int>(groups.size());
 	m_scatteredCount = scattered;
+	m_splitCount = split;
+	m_otherCount = other;
 	if (groups.empty())
 		m_tree.m_emptyText = L"배우 정보가 있는 영상이 없습니다";
+	else if (m_actorFilter == AF_SPLIT)
+		m_tree.m_emptyText = L"여러 드라이브 · 폴더에 나뉜 배우가 없습니다 (배우마다 자기 폴더가 한 곳)";
+	else if (m_actorFilter == AF_OTHER)
+		m_tree.m_emptyText = L"다른 배우 폴더에 들어간 영상이 없습니다";
 	else
-		m_tree.m_emptyText = L"여러 등록 폴더에 흩어진 배우가 없습니다 (모두 한곳에 모여 있음)";
+		m_tree.m_emptyText = L"여러 곳에 흩어진 배우가 없습니다 (모두 한곳에 모여 있음)";
 	m_tree.SetNodes(std::move(nodes), roots, fresh);
 }
 
@@ -1933,7 +1965,7 @@ void CStorageDlg::UpdateStatus()
 	if (m_actorView)
 	{
 		CString t;
-		t.Format(L"   |   배우 %d명 · 2곳 이상에 흩어진 배우 %d명", m_actorCount, m_scatteredCount);
+		t.Format(L"   |   배우 %d명 · 흩어진 배우 %d명 (드라이브 · 폴더 나뉨 %d명 · 다른 배우 폴더 %d명)", m_actorCount, m_scatteredCount, m_splitCount, m_otherCount);
 		s += t;
 	}
 	for (const CString& d : drives)

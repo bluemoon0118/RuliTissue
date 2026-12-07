@@ -3,6 +3,27 @@
 #include <cmath>
 #include <gdiplus.h>
 
+namespace
+{
+	// 볼륨 막대 ↔ mpv 볼륨: mpv 의 volume 은 실제 소리 크기와 3제곱 관계 (크기 = (volume / 100)^3 - 70 이면 약 34%)
+	//  막대 위치 = 실제 소리 크기 비율 (막대 70% = 원본의 70% 크기) → volume = 100 × ∛(막대 위치)
+	double VolToPos(double vol)
+	{
+		const double v = (std::max)(0.0, (std::min)(100.0, vol)) / 100.0;
+		return v * v * v;
+	}
+	double PosToVol(double pos)
+	{
+		return 100.0 * std::cbrt((std::max)(0.0, (std::min)(1.0, pos)));
+	}
+	// 휠 · ↑↓ 한 번 = 막대 5% (실제 크기 5%)
+	double StepVol(double vol, int dir)
+	{
+		const double p = VolToPos(vol) + 0.05 * dir;
+		return PosToVol(std::round(p * 20.0) / 20.0);   // 5% 칸에 맞춤
+	}
+}
+
 #ifdef _DEBUG
 #define new DEBUG_NEW
 #endif
@@ -304,7 +325,7 @@ void CPlayerView::Layout()
 	GetClientRect(&rc);
 	const bool bars = !m_full || m_barsShown;
 	const int topH = m_full ? 0 : S(34);
-	const int seekH = bars ? S(16) : 0;
+	const int seekH = bars ? S(26) : 0;   // 탐색 바 줄 (마우스로 잡는 범위 - 막대는 가운데 얇게)
 	const int rowH = bars ? S(38) : 0;
 	m_rcTop.SetRect(rc.left, rc.top, rc.right, rc.top + topH);
 	m_rcRow.SetRect(rc.left, rc.bottom - rowH, rc.right, rc.bottom);
@@ -333,7 +354,7 @@ void CPlayerView::Layout()
 		m_rcFwd.SetRect(x, y, x + b + S(8), y + b);  x += b + S(8) + S(12);
 		int r = rc.right - pad;
 		m_rcFull.SetRect(r - b, y, r, y + b);  r -= b + S(10);
-		m_rcVol.SetRect(r - S(90), y, r, y + b);  r -= S(90) + S(4);
+		m_rcVol.SetRect(r - S(110), m_rcRow.top, r, m_rcRow.bottom);  r -= S(110) + S(4);   // 볼륨 막대: 줄 높이 전체를 잡는 범위로
 		m_rcMute.SetRect(r - b, y, r, y + b);  r -= b + S(8);
 		m_rcSpeed.SetRect(r - S(48), y, r, y + b);  r -= S(48) + S(8);
 		m_rcTime.SetRect(x, m_rcRow.top, (std::max)(x, r), m_rcRow.bottom);
@@ -372,7 +393,7 @@ double CPlayerView::VolAt(int x) const
 	if (r <= l)
 		return m_mpv.volume;
 	const double f = (std::max)(0.0, (std::min)(1.0, static_cast<double>(x - l) / (r - l)));
-	return f * 100.0;
+	return PosToVol(f);   // 막대 위치 = 실제 소리 크기 비율
 }
 
 CString CPlayerView::FormatTime(double sec)
@@ -430,7 +451,7 @@ void CPlayerView::DrawIcon(CDC* dc, Part p, const CRect& rc, COLORREF col)
 		else
 		{
 			g.DrawArc(&pen, cx - u * 0.2f, cy - u * 0.5f, u * 0.8f, u * 1.0f, -50.0f, 100.0f);
-			if (m_mpv.volume > 50.0)
+			if (VolToPos(m_mpv.volume) > 0.5)   // 막대 절반 넘으면 물결 둘
 				g.DrawArc(&pen, cx - u * 0.45f, cy - u * 0.9f, u * 1.4f, u * 1.8f, -50.0f, 100.0f);
 		}
 		break;
@@ -523,7 +544,7 @@ void CPlayerView::OnPaint()
 		const int l = m_rcSeek.left + S(8), r = m_rcSeek.right - S(8);
 		const int cy = m_rcSeek.top + m_rcSeek.Height() / 2;
 		const bool big = (m_hot == P_SEEK || m_dragSeek);
-		const int th = big ? S(6) : S(4);
+		const int th = big ? S(8) : S(5);
 		dc->FillSolidRect(l, cy - th / 2, (std::max)(0, r - l), th, TCOL(TC_BORDER));
 		const double shown = (m_dragSeek && m_dragSec >= 0.0) ? m_dragSec : (m_seekTarget >= 0.0 ? m_seekTarget : m_mpv.pos);
 		if (m_mpv.dur > 0.0 && r > l)
@@ -532,7 +553,7 @@ void CPlayerView::OnPaint()
 			dc->FillSolidRect(l, cy - th / 2, px - l, th, accent);
 			if (big)
 			{
-				const int kr = S(7);
+				const int kr = S(8);
 				CBrush br(RGB(255, 255, 255));
 				CPen pen(PS_SOLID, 1, RGB(255, 255, 255));
 				CBrush* ob = dc->SelectObject(&br);
@@ -598,14 +619,14 @@ void CPlayerView::OnPaint()
 			// 볼륨 막대 (0 ~ 100)
 			const int l = m_rcVol.left + S(4), r = m_rcVol.right - S(4);
 			const int cy = m_rcVol.top + m_rcVol.Height() / 2;
-			const int th = S(4);
+			const int th = (m_hot == P_VOL || m_dragVol) ? S(7) : S(5);
 			dc->FillSolidRect(l, cy - th / 2, r - l, th, TCOL(TC_BORDER));
-			const double v = (std::max)(0.0, (std::min)(100.0, m_mpv.volume));
-			const int px = l + static_cast<int>((r - l) * v / 100.0);
+			const double v = VolToPos(m_mpv.volume);   // 실제 소리 크기 비율 (0 ~ 1)
+			const int px = l + static_cast<int>((r - l) * v);
 			dc->FillSolidRect(l, cy - th / 2, px - l, th, m_mpv.mute ? sub : accent);
 			if (m_hot == P_VOL || m_dragVol)
 			{
-				const int kr = S(6);
+				const int kr = S(7);
 				CBrush br(RGB(255, 255, 255));
 				CPen pen(PS_SOLID, 1, RGB(255, 255, 255));
 				CBrush* ob = dc->SelectObject(&br);
@@ -800,7 +821,7 @@ BOOL CPlayerView::OnMouseWheel(UINT nFlags, short zDelta, CPoint pt)
 {
 	(void)nFlags; (void)pt;
 	Activity();
-	m_mpv.SetVolume(m_mpv.volume + (zDelta > 0 ? 5.0 : -5.0));   // 휠 = 볼륨
+	m_mpv.SetVolume(StepVol(m_mpv.volume, zDelta > 0 ? 1 : -1));   // 휠 = 볼륨 (막대 5%)
 	return TRUE;
 }
 
@@ -821,8 +842,8 @@ bool CPlayerView::HandleKey(UINT vk)
 	case VK_RIGHT:  SeekStep(shift ? m_seekBig : (ctrl ? 1.0 : m_seekStep)); return true;
 	case 'J':       SeekStep(-10.0); return true;
 	case 'L':       SeekStep(10.0); return true;
-	case VK_UP:     m_mpv.SetVolume(m_mpv.volume + 5.0); return true;
-	case VK_DOWN:   m_mpv.SetVolume(m_mpv.volume - 5.0); return true;
+	case VK_UP:     m_mpv.SetVolume(StepVol(m_mpv.volume, 1)); return true;    // 막대 5%
+	case VK_DOWN:   m_mpv.SetVolume(StepVol(m_mpv.volume, -1)); return true;
 	case 'M':       m_mpv.SetMute(!m_mpv.mute); return true;
 	case 'D':       m_mpv.FrameStep(true); return true;            // D = 이전 프레임
 	case 'F':       m_mpv.FrameStep(false); return true;           // F = 다음 프레임

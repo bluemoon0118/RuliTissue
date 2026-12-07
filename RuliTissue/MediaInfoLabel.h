@@ -17,7 +17,12 @@ public:
 
 	bool Create(CWnd* parent, UINT id);
 	void SetColors(COLORREF back, COLORREF sub, COLORREF text);
-	void SetFile(const CString& path);   // 빈 문자열 = 표시 없음
+	void SetFile(const CString& path);   // 빈 문자열 = 표시 없음 (캐시에 없으면 파일을 열어 읽음 - 화면 스레드에서는 SetFileCachedOnly 를 쓸 것)
+	// 화면 스레드용: 파일을 열지 않고 기억 · 디스크 캐시에서만 - 없으면 false (표시는 비워 두고, 백그라운드에서 읽은 값을 SetInfo 로)
+	//  (예전에는 SetFile 이 화면 스레드에서 영상 파일을 열어서, 느린 디스크 · 문제 있는 파일이면 그동안 먹통)
+	bool SetFileCachedOnly(const CString& path);
+	void SetInfo(const CString& path, const Info& info);   // 백그라운드에서 읽은 값 (지금 보이는 경로면 바로 다시 그림)
+	bool IsPath(const CString& path) const { return !m_path.IsEmpty() && m_path.CompareNoCase(path) == 0; }
 	void ForgetFailed();                 // 읽지 못한 경로의 기억을 지움 (다음 SetFile 때 다시 읽음)
 	void Forget(const CString& path);    // 그 경로의 기억을 지움 (영상 새로고침 - 다음 SetFile 때 다시 읽음)
 	int  NeededWidth();                  // 지금 내용을 그리는 데 필요한 폭 (픽셀, 내용 없으면 0)
@@ -25,6 +30,7 @@ public:
 	static Info    ReadInfo(const CString& path);               // 속성에서 읽기 (캐시 없음)
 	// 디스크 캐시(mediainfo.vmdb)를 거쳐 읽기: 파일 크기 · 수정 시각이 같으면 저장해 둔 값, 아니면 ReadInfo 후 기억 (스레드 안전)
 	static Info    ReadInfoCached(const CString& path);
+	static bool    PeekDiskCache(const CString& path, Info& out);   // 디스크 캐시에만 (파일을 열지도 크기를 보지도 않음 - 바뀐 파일이면 옛 값)
 	// 디스크 캐시: 시작할 때 불러오고 끝날 때 저장 (암호화 - DbCrypt), keep 이 있으면 그 경로(소문자)만 남김
 	static void    LoadDiskCache(const CString& file);
 	static void    SaveDiskCache(const std::set<CString>* keep = nullptr);

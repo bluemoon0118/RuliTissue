@@ -149,6 +149,7 @@ public:
 	void UpdateHeroPreview();        // 자리 맞추기 · 시작 / 멈춤 (보일 때 · 스크롤 · 크기 바뀜)
 	void InvalidateItem(int item);   // 그 영상의 커버 자리만 다시 그림 (커버가 늦게 도착)
 	void HeroInfoChanged();          // 배너 글자(해상도 마크 등)를 다시 그림 (겹쳐 표시 글자도 새로)
+	void OwnerMoved();               // 주 창이 움직임 → 겹쳐 표시 글자 · 뮤트 버튼(따로 뜬 창)을 바로 따라 옮김 (타이머를 기다리지 않음)
 	void ScrollToTop();
 	int  SelectedItem() const;       // 고른 카드의 영상 (-1 = 없음)
 	// 패키지 모양 팝업 카드 (주인이 집계 마우스 오버 · 출연 배우 / 태그 팝업을 붙임)

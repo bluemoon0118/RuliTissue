@@ -110,6 +110,7 @@ protected:
 	void CreateScrollBars();
 	CListCtrl  m_list;
 	CEdit      m_editSearch;
+	CEditClearButton m_searchClear;   // 검색창 안 오른쪽 ✕ (글자가 있을 때만 - 누르면 검색어를 한 번에 지움)
 	CDarkCombo m_comboFilter;
 	CStarRatingCtrl m_starRating;   // 별점 (마우스 오버 미리 보기, 클릭 확정)
 	CActorDetailPanel m_actorPanel;  // 배우 탭 오른쪽 아래: 큰 이름 + ♥ / 별점 / 성별·나이·국적·키 …
@@ -576,15 +577,36 @@ protected:
 	int  LayoutListToolbar(int x, int y, int w);   // 목록(격자) 머리 영역의 검색 · 정렬 · 페이지 줄 배치 (격자 클라이언트 좌표, 높이 반환)
 	// 목록 도구줄은 지금 보이는 격자의 자식으로 옮겨 카드와 함께 스크롤 (알림은 격자가 이 창으로 넘김)
 	CVideoGrid* m_toolbarHost = nullptr;
+	// 화면 부품: 영상 상세 칸(품번 ~ 태그)을 담는 자식 창 - 보이기 / 숨기기는 부품 하나로 (안의 컨트롤 알림은 이 창으로 넘어옴)
+	CForwardPane m_detailPane;
+	void CreateDetailPane();
+	// 화면 부품 2단계 - 카드 목록 칸 (제작사 · 태그 · 컬렉션 목록): 카드 격자(m_catGrid, 안에 도구줄 · 제작사 [계층] 트리) + 제작사 [리스트] 목록(m_listCat)
+	CForwardPane m_catPane;
+	void CreateCatPane();
+	// 화면 부품 3단계 - 배우 목록 칸 (배우 탭): 배우 격자(m_actorGrid, 안에 도구줄 · [트리맵] 차트)
+	CForwardPane m_actorPane;
+	void CreateActorPane();
+	// 화면 부품 4단계 - 영상 목록 칸 (영상 탭 · 배우 / 제작사 / 태그 / 컬렉션 영상 화면): 영상 격자(m_grid, 안에 도구줄 · 장르 칩 · 미리보기 재생 창) + [리스트] 목록(m_list) + 배우 출연작 [연도별](m_yearView)
+	CForwardPane m_videoPane;
+	void CreateVideoPane();   // OnInitDialog 끝에서: 상세 칸 컨트롤을 부품 안으로
 	void SetToolbarHost(CVideoGrid* host);
 	static const UINT* ToolbarIds(int& count);
 public:
 	// 도구줄 컨트롤은 격자의 자식이라 CWnd 기본 GetDlgItem 으로는 못 찾음 → 격자에서도 찾음
+	//  영상 상세 칸은 부품 창(m_detailPane)의 자식, 카드 목록 칸은 m_catPane, 배우 목록 칸은 m_actorPane, 영상 목록 칸은 m_videoPane 의 자식 → 거기서도 찾음
 	CWnd* GetDlgItem(int nID) const
 	{
 		CWnd* w = CDialogEx::GetDlgItem(nID);
 		if (!w && m_toolbarHost && m_toolbarHost->GetSafeHwnd())
 			w = m_toolbarHost->GetDlgItem(nID);
+		if (!w && m_detailPane.GetSafeHwnd())
+			w = m_detailPane.GetDlgItem(nID);
+		if (!w && m_catPane.GetSafeHwnd())
+			w = m_catPane.GetDlgItem(nID);
+		if (!w && m_actorPane.GetSafeHwnd())
+			w = m_actorPane.GetDlgItem(nID);
+		if (!w && m_videoPane.GetSafeHwnd())
+			w = m_videoPane.GetDlgItem(nID);
 		return w;
 	}
 	void SetDlgItemText(int nID, LPCTSTR text) { if (CWnd* w = GetDlgItem(nID)) w->SetWindowText(text); }
@@ -868,6 +890,13 @@ protected:
 
 	void ShowDetails(int idx);
 	void CommitDetails();
+	// 별점 · 검열 · 물방울처럼 한 값만 바뀌는 경우: 그 영상 값만 바로 바꾸고 디스크 저장은 미룸 (전체 CommitDetails 는 DB 전체 정리 + 암호화 저장이라 클릭 반응이 늦었음)
+	//  - 다른 칸을 고치던 중(m_detailsDirty)이거나 임시 항목이면 예전처럼 전체 저장
+	static const UINT_PTR kDeferSaveTimer = 0x4453;
+	bool m_saveDeferred = false;
+	void QuickCommitRatingCensor();
+	void ScheduleSave();          // 1초 뒤 한 번 저장 (연달아 바꾸면 마지막에 한 번)
+	void FlushDeferredSave();     // 미뤄 둔 저장이 있으면 지금 저장
 
 	void UpdatePreview(int idx);
 	void OpenImageViewer();       // 상세 이미지(영상 / 배우) → 원본 이미지 보기 창
@@ -997,7 +1026,12 @@ protected:
 	bool SetPendingVideoImage(const CString& path, const CString& label);   // 새 이미지 미리보기 (저장하면 적용)
 	afx_msg void OnBnClickedSearchImage();   // 영상 이미지 인터넷 검색 (배우 사진 검색과 같은 창)
 	bool ApplyVideoImage(const CString& videoPath, const CString& src);   // 이미지를 "영상이름.확장자" 로 복사
-	int  m_startupRelinked = 0;   // 시작할 때 다시 연결한 영상 수 (상태 줄 표시)   // 설정 창의 DB 삭제 (CSettingsDlg::DbMask)
+	int  m_startupRelinked = 0;   // 시작할 때 다시 연결한 영상 수 (상태 줄 표시)
+	bool m_startupRelinkSkipped = false;   // 시작 때 파일 확인을 진행 창에서 [건너뛰기] 함 (상태 줄 안내)
+	// 오래 걸릴 수 있는 폴더 확인 · 스캔(work)을 백그라운드 스레드에서 돌리고, 0.5초 넘으면 진행 창(CScanProgressDlg)
+	//  work 는 라이브러리를 읽기만 해야 함 (그동안 화면 스레드도 목록을 바꾸지 않음). 반환: 끝까지 했으면 true ([건너뛰기] / [중단] = false)
+	bool RunLibraryScan(LibScanProgress& prog, const std::function<void()>& work, bool startup);
+	int  RelinkOnStartupWithProgress();   // 시작 때 경로가 바뀐 영상 다시 연결 (RelinkOnStartup + 진행 창)   // 설정 창의 DB 삭제 (CSettingsDlg::DbMask)
 	afx_msg void OnBnClickedPickActors();
 	afx_msg void OnNmDblclkCategory(NMHDR* pNMHDR, LRESULT* pResult);
 	void OpenActorManager(const CString& selectName);

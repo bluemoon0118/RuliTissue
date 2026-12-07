@@ -151,6 +151,11 @@
     <ClInclude Include="VideoLibrary.h" />
     <ClInclude Include="RuliTissue.h" />
     <ClInclude Include="RuliTissueDlg.h" />
+    <ClInclude Include="RuliTissueDlgShared.h" />
+    <ClInclude Include="InputDlg.h" />
+    <ClInclude Include="CollectionEditDlg.h" />
+    <ClInclude Include="FolderManageDlg.h" />
+    <ClInclude Include="ScanProgressDlg.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="BulkNameDlg.cpp" />
@@ -209,6 +214,18 @@
     <ClCompile Include="VideoLibrary.cpp" />
     <ClCompile Include="RuliTissue.cpp" />
     <ClCompile Include="RuliTissueDlg.cpp" />
+    <ClCompile Include="RuliTissueDlg_Draw.cpp" />
+    <ClCompile Include="RuliTissueDlg_Home.cpp" />
+    <ClCompile Include="RuliTissueDlg_Media.cpp" />
+    <ClCompile Include="RuliTissueDlg_Import.cpp" />
+    <ClCompile Include="RuliTissueDlg_Named.cpp" />
+    <ClCompile Include="RuliTissueDlg_Actor.cpp" />
+    <ClCompile Include="RuliTissueDlg_Layout.cpp" />
+    <ClCompile Include="RuliTissueDlg_Detail.cpp" />
+    <ClCompile Include="InputDlg.cpp" />
+    <ClCompile Include="CollectionEditDlg.cpp" />
+    <ClCompile Include="FolderManageDlg.cpp" />
+    <ClCompile Include="ScanProgressDlg.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="RuliTissue.rc" />
